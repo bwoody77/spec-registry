@@ -1,7 +1,6 @@
 @import "../fonts/inter"
 
 @theme cobalt {
-  palette.primary: blue
   semantic.surface: "#15232D"
   semantic.surface-raised: "#1A2D3A"
   semantic.surface-hover: "#203848"

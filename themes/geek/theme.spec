@@ -1,7 +1,6 @@
 @import "../fonts/fira-code"
 
 @theme geek {
-  palette.primary: green
   semantic.surface: "#0a0a0a"
   semantic.surface-raised: "#111111"
   semantic.surface-hover: "#1a1a1a"

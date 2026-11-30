@@ -1,5 +1,4 @@
 @theme bootstrap {
-  palette.primary: blue
   semantic.interactive: "#0d6efd"
   semantic.interactive-hover: "#0b5ed7"
   semantic.interactive-active: "#0a58ca"

@@ -1,5 +1,4 @@
 @theme mtg {
-  palette.primary: amber
   semantic.surface: "#1C1712"
   semantic.surface-raised: "#262018"
   semantic.surface-hover: "#302820"

@@ -1,7 +1,6 @@
 @import "../fonts/dm-sans"
 
 @theme lavender {
-  palette.primary: violet
   semantic.surface: "#F5F3FF"
   semantic.surface-raised: "#FFFFFF"
   semantic.surface-hover: "#EDE9FE"

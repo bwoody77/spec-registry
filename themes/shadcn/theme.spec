@@ -1,6 +1,4 @@
 @theme shadcn {
-  palette.primary: zinc
-  palette.neutral: zinc
   semantic.interactive: "#18181b"
   semantic.interactive-hover: "#27272a"
   semantic.interactive-active: "#09090b"

@@ -1,7 +1,6 @@
 @import "../fonts/nunito"
 
 @theme cartoon {
-  palette.primary: emerald
   semantic.interactive: "#2d6a4f"
   semantic.interactive-hover: "#1b4332"
   semantic.interactive-active: "#081c15"

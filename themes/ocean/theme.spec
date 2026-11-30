@@ -1,7 +1,6 @@
 @import "../fonts/inter"
 
 @theme ocean {
-  palette.primary: teal
   semantic.surface: "#0C1929"
   semantic.surface-raised: "#132237"
   semantic.surface-hover: "#1B3048"

@@ -1,7 +1,6 @@
 @import "../fonts/inter"
 
 @theme high-contrast {
-  palette.primary: blue
   semantic.surface: "#FFFFFF"
   semantic.surface-raised: "#FFFFFF"
   semantic.surface-hover: "#E8E8E8"

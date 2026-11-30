@@ -1,5 +1,4 @@
 @theme brutalist {
-  palette.primary: slate
   semantic.surface: "#FFFFFF"
   semantic.surface-raised: "#FFFFFF"
   semantic.surface-hover: "#F0F0F0"

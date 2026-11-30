@@ -1,7 +1,6 @@
 @import "../fonts/inter"
 
 @theme rose-pine {
-  palette.primary: rose
   semantic.surface: "#191724"
   semantic.surface-raised: "#1F1D2E"
   semantic.surface-hover: "#26233A"

@@ -1,7 +1,6 @@
 @import "../fonts/inter"
 
 @theme synthwave {
-  palette.primary: pink
   semantic.surface: "#241B2F"
   semantic.surface-raised: "#2E2440"
   semantic.surface-hover: "#3B3050"

@@ -1,7 +1,6 @@
 @import "../fonts/fira-code"
 
 @theme retro {
-  palette.primary: amber
   semantic.surface: "#0A0800"
   semantic.surface-raised: "#141200"
   semantic.surface-hover: "#1E1A00"

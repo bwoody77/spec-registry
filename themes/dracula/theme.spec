@@ -1,7 +1,6 @@
 @import "../fonts/fira-code"
 
 @theme dracula {
-  palette.primary: purple
   semantic.surface: "#282A36"
   semantic.surface-raised: "#343746"
   semantic.surface-hover: "#44475A"

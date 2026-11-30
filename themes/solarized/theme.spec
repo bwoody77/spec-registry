@@ -1,7 +1,6 @@
 @import "../fonts/source-sans"
 
 @theme solarized {
-  palette.primary: cyan
   semantic.surface: "#EEE8D5"
   semantic.surface-raised: "#FDF6E3"
   semantic.surface-hover: "#E8E0CC"

@@ -1,7 +1,6 @@
 @import "../fonts/inter"
 
 @theme nord {
-  palette.primary: blue
   semantic.surface: "#2E3440"
   semantic.surface-raised: "#3B4252"
   semantic.surface-hover: "#434C5E"

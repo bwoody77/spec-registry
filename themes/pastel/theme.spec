@@ -1,7 +1,6 @@
 @import "../fonts/inter"
 
 @theme pastel {
-  palette.primary: purple
   semantic.surface: "#F8F6FF"
   semantic.surface-raised: "#FFFFFF"
   semantic.surface-hover: "#F0ECF8"

@@ -1,7 +1,6 @@
 @import "../fonts/roboto"
 
 @theme mui {
-  palette.primary: blue
   semantic.interactive: "#1976d2"
   semantic.interactive-hover: "#1565c0"
   semantic.interactive-active: "#0d47a1"

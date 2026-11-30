@@ -1,7 +1,6 @@
 @import "../fonts/inter"
 
 @theme catppuccin {
-  palette.primary: purple
   semantic.surface: "#1E1E2E"
   semantic.surface-raised: "#313244"
   semantic.surface-hover: "#45475A"

@@ -1,6 +1,6 @@
 [package]
 name = "theme-monokai"
-version = "0.1.0"
+version = "0.1.1"
 category = "themes"
 description = "The Monokai theme preset for Spec"
 license = "MIT"

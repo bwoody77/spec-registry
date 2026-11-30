@@ -1,5 +1,4 @@
 @theme glass {
-  palette.primary: violet
   semantic.surface: "rgba(255,255,255,0.15)"
   semantic.surface-raised: "rgba(255,255,255,0.2)"
   semantic.surface-hover: "rgba(255,255,255,0.25)"

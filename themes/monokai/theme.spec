@@ -1,7 +1,6 @@
 @import "../fonts/fira-code"
 
 @theme monokai {
-  palette.primary: pink
   semantic.surface: "#272822"
   semantic.surface-raised: "#2E2F28"
   semantic.surface-hover: "#3E3D32"

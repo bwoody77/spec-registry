@@ -1,7 +1,6 @@
 @import "../fonts/dm-sans"
 
 @theme sunset {
-  palette.primary: orange
   semantic.surface: "#FFF8F1"
   semantic.surface-raised: "#FFFFFF"
   semantic.surface-hover: "#FFF0E1"

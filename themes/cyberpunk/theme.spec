@@ -2,7 +2,6 @@
 @import "../fonts/orbitron"
 
 @theme cyberpunk {
-  palette.primary: pink
   semantic.surface: "#0D001A"
   semantic.surface-raised: "#1A0033"
   semantic.surface-hover: "#2D0052"

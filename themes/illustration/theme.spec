@@ -1,5 +1,4 @@
 @theme illustration {
-  palette.primary: green
   semantic.interactive: "#52c41a"
   semantic.interactive-hover: "#389e0d"
   semantic.interactive-active: "#237804"

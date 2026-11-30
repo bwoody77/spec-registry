@@ -1,7 +1,6 @@
 @import "../fonts/merriweather-sans"
 
 @theme earth {
-  palette.primary: orange
   semantic.surface: "#F5F0EB"
   semantic.surface-raised: "#FDFAF7"
   semantic.surface-hover: "#EDE5DB"

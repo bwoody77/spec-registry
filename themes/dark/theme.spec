@@ -1,5 +1,4 @@
 @theme dark {
-  palette.primary: indigo
   semantic.surface: "#0f172a"
   semantic.surface-raised: "#1e293b"
   semantic.surface-hover: "#334155"

@@ -1,7 +1,6 @@
 @import "../fonts/jetbrains-mono"
 
 @theme gruvbox {
-  palette.primary: orange
   semantic.surface: "#282828"
   semantic.surface-raised: "#3C3836"
   semantic.surface-hover: "#504945"

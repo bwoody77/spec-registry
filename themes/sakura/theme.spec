@@ -1,7 +1,6 @@
 @import "../fonts/noto-sans"
 
 @theme sakura {
-  palette.primary: rose
   semantic.surface: "#FFF5F5"
   semantic.surface-raised: "#FFFFFF"
   semantic.surface-hover: "#FFE4E8"

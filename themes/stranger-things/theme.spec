@@ -1,5 +1,4 @@
 @theme stranger-things {
-  palette.primary: red
   semantic.surface: "#0C0808"
   semantic.surface-raised: "#181010"
   semantic.surface-hover: "#241818"

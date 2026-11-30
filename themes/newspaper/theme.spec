@@ -1,7 +1,6 @@
 @import "../fonts/playfair"
 
 @theme newspaper {
-  palette.primary: slate
   semantic.surface: "#F5F1EB"
   semantic.surface-raised: "#FFFEF9"
   semantic.surface-hover: "#EDE8E0"
