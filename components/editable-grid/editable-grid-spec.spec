@@ -496,6 +496,25 @@ component EditableGrid(
       }
     }
 
+    // Override: a completed heading drag. DataGrid's version only sets the
+    // order and emits; EditableGrid also tracks the active cell by INDEX into
+    // visibleColumns, so a reorder would otherwise leave the outline (and an
+    // open edit's commit) on whichever column slid into that index.
+    // An open edit is committed first, while activeColDef still names its own
+    // column. Edited values and dirty marks are keyed by row id and column
+    // key, so they follow their column with no help.
+    onColumnDragReorder(nextKeys) {
+      let activeKey = activeColDef != null ? activeColDef.key : ""
+      let visKeys = visibleColumns.map(c => c.key)
+      if editing == true { commitEdit() }
+      _colOrder = nextKeys
+      if activeKey != "" {
+        let nextIdx = nextKeys.filter(k => visKeys.includes(k)).findIndex(k => k == activeKey)
+        if nextIdx >= 0 { activeCol = nextIdx }
+      }
+      emit("columnOrderChange", nextKeys)
+    }
+
     clickCell(rowIdx, colIdx) {
       if activeRow != rowIdx || activeCol != colIdx || editing == false {
         if editing == true { commitEdit() }
@@ -533,6 +552,13 @@ component EditableGrid(
       height: 100%
       role: "grid"
       tabindex: "0"
+      // The two drag wires EditableGrid inherits from DataGrid look for their
+      // grid by this id. This markup replaces DataGrid's, so without it both
+      // wires polled for ~10 s and gave up with a console warning (spec#195).
+      data-grid-id: _gridId
+      // The column wire's re-arm trigger when reorderableColumns flips after
+      // mount; see the same attribute in data-grid-spec.spec.
+      data-grid-reorderable: reorderableColumns ? 'true' : 'false'
 
       on key-down(event): {
         // Ctrl/Cmd shortcuts — only when not editing
@@ -579,6 +605,12 @@ component EditableGrid(
         // Header
         block {
           data-grid-row: "header"
+          // One drag segment for the whole flat header: the column wire arms
+          // only cells whose nearest [data-grid-col-seg] value they share with
+          // another cell. Set on the row, not a wrapper, so no box is added
+          // around a cell and every column keeps its width. There are no
+          // column groups here, so the group wire finds the grid and idles.
+          data-grid-col-seg: 's:0'
           layout: horizontal
           background: semantic.surface
           border-bottom: borders.strong
