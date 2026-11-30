@@ -52,6 +52,11 @@
 //   freeText:     boolean            — see modes above. Default false.
 //   clearable:    boolean            — draw the Clear pill while something
 //                                       is selected. Default true.
+//   emptyText:    text               — the hint when a typed search matches
+//                                       nothing. Empty (the default) says
+//                                       "No matches for <query>"; a caller
+//                                       searching people can say "No one by
+//                                       that name".
 //
 // Events
 //   change(v):    in strict mode, fires with the picked option's `value`
@@ -113,6 +118,10 @@ component Autocomplete(
   // charter trip "Billed to", I-4171): there a pill that does nothing reads
   // as broken. The default keeps every existing caller's pill.
   clearable: boolean = true,
+  // The hint under a typed search that matches nothing. A default cannot
+  // hold the typed query, so empty (the default) keeps "No matches for
+  // {query}" for every existing caller (Vector I-6767, #6393).
+  emptyText: text = "",
   // The option value the panel opens on. Empty (the default) means "open on
   // the value, as Select does" — see openIndex. It exists for the case a bound
   // value cannot express: an EMPTY field that still knows roughly where the
@@ -492,7 +501,16 @@ component Autocomplete(
       block {
         visibility: showEmptyHint
         padding: spacing.2
-        text("No matches for {query}") { style: type.body-md, color: semantic.text-tertiary }
+        text("No matches for {query}") {
+          visibility: emptyText == ""
+          style: type.body-md
+          color: semantic.text-tertiary
+        }
+        text(emptyText) {
+          visibility: emptyText != ""
+          style: type.body-md
+          color: semantic.text-tertiary
+        }
       }
     }
   }
