@@ -6,6 +6,10 @@
 // ancestor — the recurring pain point for popovers inside data grids,
 // scrollable cards, or other clipping containers.
 //
+// The panel draws its own background, border, radius, shadow and padding,
+// and is at least 240px wide (or the trigger's width, if wider), so the
+// content slot should not add a background, border or padding of its own.
+//
 // Outside-click dismiss is handled by a sibling fixed-position backdrop
 // (z-index below the panel) instead of `overlay(...)` so the panel's
 // positioning stays in the same `anchor:` mechanism comboboxes use.

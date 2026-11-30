@@ -1,6 +1,6 @@
 [package]
 name = "popover"
-version = "0.3.0"
+version = "0.3.1"
 category = "components"
 description = "Floating content panel anchored to a trigger element"
 license = "MIT"
