@@ -47,6 +47,10 @@ export function buildColumnGhost(srcEl, bodyCells) {
         zIndex: '9999',
         margin: '0',
         transform: 'none',
+        // The ghost is appended to <body>, outside the themed container the grid
+        // inherits its face from, so without this it drew in the body's font: a
+        // serif ghost over a sans grid on the showcase's Themes page (spec#195).
+        fontFamily: getComputedStyle(srcEl).fontFamily,
     });
     // Header strip — mirror the grid header (shaded, label + icon inline).
     const hStrip = document.createElement('div');
