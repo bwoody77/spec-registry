@@ -12,8 +12,13 @@
 //   HoverCard(placement: 'top'|'bottom'|'left'|'right', showDelay: ms,
 //             hideDelay: ms, tapAndFocus: boolean) {
 //     slot("trigger") { ... }   // element the user hovers
-//     slot("content") { ... }   // card body (your styled chrome inside)
+//     slot("content") { ... }   // card body: plain content, no chrome
 //   }
+//
+//   The card draws its own background, border, radius, shadow and padding,
+//   and is at least 240px wide (or the trigger's width, if wider), so the
+//   content slot should not add a background, border or padding of its own:
+//   that draws a card inside the card.
 //
 //   placement defaults to 'top' with auto-flip to 'bottom' when there's
 //   insufficient space above (handled by positionDropdown). showDelay
