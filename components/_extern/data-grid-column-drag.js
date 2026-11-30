@@ -353,6 +353,26 @@ allKeys) {
                 .map((el) => el.getAttribute('data-grid-col') ?? '')
                 .filter(Boolean);
         }
+        /**
+         * Take focus out of a field inside the grid as the drag starts (spec#195).
+         *
+         * The runtime will not rebuild a row while its text field holds the caret
+         * (`holdsTextEntry` in @spec/runtime's collections.ts), so a row whose
+         * field still had focus at the drop kept its OLD cells under the new
+         * headings: EditableGrid's open-edit row read `c,b,c` after a drop of
+         * `c,b,a`. A mouse press never gets there, because pressing a heading
+         * moves focus to the grid root (it is `tabindex: 0`) and the field blurs.
+         * A touch long-press moves no focus, so the wire does here what the mouse
+         * press already did. Focus lands on the root, so the grid's own keys keep
+         * working, and a root that cannot take focus still lets the field go.
+         */
+        function releaseFocus() {
+            const active = document.activeElement;
+            if (active == null || active === root || !root.contains(active))
+                return;
+            active.blur();
+            root.focus({ preventScroll: true });
+        }
         function swallowNextClick() {
             const handler = (e) => {
                 e.stopPropagation();
@@ -369,6 +389,7 @@ allKeys) {
             // is handed the cells rather than the selectors that find them.
             ghost: (srcEl) => buildColumnGhost(srcEl, bodyCellsFor(root, srcEl.getAttribute('data-grid-col') ?? '')),
             onStart: (srcId, srcEl) => {
+                releaseFocus();
                 moved = false;
                 curGap = -1;
                 touched = new Set();
