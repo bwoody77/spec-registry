@@ -1,0 +1,13 @@
+[package]
+name = "tab-layout"
+version = "0.1.0"
+category = "components"
+description = "Bottom tab bar layout: a scrolling content area over a row of tabs"
+license = "MIT"
+
+[compatibility]
+spec = ">=0.1.0"
+
+[source]
+origin = "@spec/components"
+file = "tab-layout.spec"
