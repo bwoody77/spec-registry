@@ -1,4 +1,28 @@
-component TimePicker(value: string = "12:00", format: string = "24", minuteStep: number = 1, label: text = "", disabled: boolean = false) {
+// The time a TimePicker `value` names, as { ok, h, m } with h 0-23 (spec#203).
+// "HH:MM" is 24-hour; "hh:MM AM" / "hh:MM PM" is 12-hour, which is what `change`
+// emits in format "12". So a suffix-free value is always 24-hour: "15:00" is
+// 3 PM in either format. Anything else, the empty string included, is ok false.
+fn _tpParse(raw: string) -> map {
+  let s = toUpperCase(trim(raw ?? ''))
+  let twelve = regexMatch(s, '^(\d{1,2}):(\d{2}) ?(AM|PM)$')
+  if twelve != null {
+    let h12 = parseInt(twelve[1], 10)
+    let m12 = parseInt(twelve[2], 10)
+    if h12 < 1 || h12 > 12 || m12 > 59 { return { ok: false, h: 12, m: 0 } }
+    return { ok: true, h: (h12 % 12) + (twelve[3] == 'PM' ? 12 : 0), m: m12 }
+  }
+  let plain = regexMatch(s, '^(\d{1,2}):(\d{2})$')
+  if plain != null {
+    let h24 = parseInt(plain[1], 10)
+    let m24 = parseInt(plain[2], 10)
+    if h24 > 23 || m24 > 59 { return { ok: false, h: 12, m: 0 } }
+    return { ok: true, h: h24, m: m24 }
+  }
+  return { ok: false, h: 12, m: 0 }
+}
+
+component TimePicker(value: string = "", format: string = "24", minuteStep: number = 1, label: text = "", disabled: boolean = false) {
+  // `hours` is 0-23 in format "24", and 0-11 beside `ampm` in format "12".
   @state {
     hours: 12
     minutes: 0
@@ -6,13 +30,59 @@ component TimePicker(value: string = "12:00", format: string = "24", minuteStep:
   }
 
   @computed {
-    displayHours: format == "12" ? (hours == 0 ? 12 : (hours > 12 ? hours - 12 : hours)) : hours
+    displayHours: format == "12" ? (hours % 12 == 0 ? 12 : hours % 12) : hours
     formattedH: displayHours < 10 ? "0{displayHours}" : "{displayHours}"
     formattedM: minutes < 10 ? "0{minutes}" : "{minutes}"
     timeString: format == "12" ? "{formattedH}:{formattedM} {ampm}" : "{formattedH}:{formattedM}"
   }
 
+  @watch {
+    // At mount and on every change. A parent writing back the string `change`
+    // emitted parses to the time already shown, so nothing moves and nothing
+    // is emitted again.
+    value!: { seedFromValue() }
+    // A value that parses names the time whatever the format; otherwise keep
+    // the time on screen and move it to the other clock.
+    format: {
+      if _tpParse(value).ok {
+        seedFromValue()
+      } else {
+        convertFormat()
+      }
+    }
+  }
+
   @actions {
+    // Empty or invalid keeps 12:00 (12:00 AM in format "12").
+    seedFromValue() {
+      let p = _tpParse(value)
+      if p.ok {
+        minutes = p.m
+        if format == "12" {
+          hours = p.h % 12
+          ampm = p.h >= 12 ? "PM" : "AM"
+        } else {
+          hours = p.h
+        }
+      } else {
+        minutes = 0
+        hours = format == "12" ? 0 : 12
+        ampm = "AM"
+      }
+    }
+    // The same time on the other clock.
+    convertFormat() {
+      if format == "12" {
+        if hours > 11 {
+          ampm = "PM"
+          hours = hours - 12
+        } else {
+          ampm = "AM"
+        }
+      } else {
+        hours = ampm == "PM" ? (hours % 12) + 12 : hours % 12
+      }
+    }
     incHour() {
       hours = format == "24" ? ((hours + 1) % 24) : ((hours + 1) % 12)
       emit("change", timeString)
