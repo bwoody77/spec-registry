@@ -1,11 +1,10 @@
 component NavStack(
   showBackButton: boolean = true,
-  title: text = ""
+  title: text = "",
+  // Whether there is a page to go back to. The caller knows its own stack;
+  // this was @state nothing could set, so the arrow never showed (spec#204).
+  canGoBack: boolean = false
 ) {
-  @state {
-    canGoBack: false
-  }
-
   @actions {
     goBack() {
       emit("back")
@@ -38,7 +37,7 @@ component NavStack(
         on click: goBack()
         on swipe-right: goBack()
         on hover {
-          background: semantic.surface-raised
+          background: semantic.surface-hover
         }
 
         Icon(name: "arrow-left", size: "20px", color: semantic.text-primary)
