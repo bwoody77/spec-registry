@@ -28,6 +28,7 @@ import { onDispose } from '@spec/runtime';
 import { createDragSession } from './drag-core/pointer.js';
 import { gapFromX, orderFromGapIndex, mergeHiddenKeys, } from './column-reorder-math.js';
 import { HEADER_CELLS, ownedBy, segOf, whenGridRoot } from './data-grid-dom.js';
+import { buildGroupGhost } from './column-ghost.js';
 /** Bound by DataGrid to `reorderableColumns`; see wireColumnDrag. */
 const ENABLED_ATTR = 'data-grid-reorderable';
 const SEG_LABEL = '[data-grid-seg-label]';
@@ -158,13 +159,7 @@ export function wireGroupDrag(gridId, onReorder, enabled, allKeys) {
             mouseMoveStart: 5,
             // The ghost is the whole segment container — label strip and member
             // headings together, which is what the user grabbed.
-            ghost: (srcEl) => {
-                const holder = srcEl.closest(SEG);
-                const src = holder ?? srcEl;
-                const clone = src.cloneNode(true);
-                clone.style.width = src.getBoundingClientRect().width + 'px';
-                return clone;
-            },
+            ghost: (srcEl) => buildGroupGhost(srcEl.closest(SEG) ?? srcEl),
             onStart: (srcId) => {
                 moved = false;
                 curGap = -1;

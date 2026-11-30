@@ -1,8 +1,8 @@
 /**
- * The visual artifacts of a column drag: the lifted column ghost and the
- * drop-slot placeholder.
+ * The visual artifacts of a column drag: the lifted column ghost, the lifted
+ * group ghost (`data-grid-group-drag.ts`) and the drop-slot placeholder.
  *
- * This module owns CONSTRUCTION only — it builds two detached (well, one
+ * This module owns CONSTRUCTION only — it builds detached (the column ghost is
  * body-appended) DOM elements and hands them back. It knows nothing about
  * pointer sessions, geometry snapshots or gap math; `data-grid-column-drag.ts`
  * owns all of that and positions what is built here. Nothing in this file
@@ -23,6 +23,44 @@
 // ─── Tunables ─────────────────────────────────────────────────────────────────
 const SLOT_BG = 'rgba(22,132,255,0.07)'; // placeholder fill
 const SLOT_BORDER = '2px dashed rgba(22,132,255,0.45)';
+// ─── Whole-group ghost ─────────────────────────────────────────────────────────
+/**
+ * Build the drag image for a grabbed column GROUP: a clone of its segment
+ * container (`[data-grid-col-seg]`), label strip and member headings together.
+ *
+ * `makeGhost` appends a function-built ghost to <body> and only writes its
+ * `left`/`top`, so everything that makes it a floating drag image is set here
+ * (spec#199). Without `position: fixed` a scrolling segment's clone (no inline
+ * position) joined the page flow at the bottom of <body>, adding scroll height
+ * and ignoring the pointer, and a pinned one kept `position: sticky`. Off the
+ * grid it also lost the face the grid inherits from its themed container, so
+ * the font, size and color are copied from the segment, as the column ghost does.
+ *
+ * @param holder the grabbed group's segment container; cloned, and its width sets the ghost's
+ */
+export function buildGroupGhost(holder) {
+    const face = getComputedStyle(holder);
+    const clone = holder.cloneNode(true);
+    Object.assign(clone.style, {
+        position: 'fixed',
+        // A pinned segment's sticky `left: 0px` would hold the ghost at the
+        // viewport edge; makeGhost writes left/top on every move.
+        left: '',
+        right: '',
+        top: '',
+        bottom: '',
+        width: holder.getBoundingClientRect().width + 'px',
+        background: '#ffffff',
+        pointerEvents: 'none',
+        zIndex: '9999',
+        margin: '0',
+        transform: 'none',
+        fontFamily: face.fontFamily,
+        fontSize: face.fontSize,
+        color: face.color,
+    });
+    return clone;
+}
 // ─── Whole-column ghost ─────────────────────────────────────────────────────────
 /**
  * Build the drag image for a grabbed column.
