@@ -1,6 +1,6 @@
 [package]
 name = "carousel"
-version = "0.2.0"
+version = "0.2.1"
 category = "components"
 description = "Horizontally scrollable slideshow for images or content panels"
 license = "MIT"
