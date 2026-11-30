@@ -1,6 +1,6 @@
 [package]
 name = "sidebar-layout"
-version = "0.1.0"
+version = "0.1.1"
 category = "components"
 description = "App shell with a collapsible sidebar, a breadcrumb header and a command palette"
 license = "MIT"

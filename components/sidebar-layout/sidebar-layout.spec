@@ -10,55 +10,67 @@ component SidebarLayout(
     commandPaletteOpen: false
   }
 
-  layout: horizontal
-
-  // Left sidebar
-  Sidebar(sections: sections, collapsed: sidebarCollapsed, activeItem: activeRoute) {
-    on select(id): { emit("navigate", id) }
-    on collapse(v): { sidebarCollapsed = v }
-  }
-
-  // Content area
+  // One root box that fills its parent: a component-level `layout:` has no
+  // height, so in a fixed-height parent the layout took its content's height
+  // and spilled out of it (spec#204). The command palette is inside it too.
   block {
+    width: 100%
+    height: 100%
     grow: true
-    layout: vertical
+    min-height: 0
+    layout: horizontal
 
-    // Header bar with breadcrumb + command palette trigger
+    // Left sidebar
+    Sidebar(sections: sections, collapsed: sidebarCollapsed, activeItem: activeRoute) {
+      on select(id): { emit("navigate", id) }
+      on collapse(v): { sidebarCollapsed = v }
+    }
+
+    // Content area
     block {
-      layout: horizontal, align: center, justify: between
-      padding: spacing.3
-      border-bottom: borders.default
+      grow: true
+      min-width: 0
+      layout: vertical
 
-      Breadcrumb(items: [
-        {id: "home", label: t("Home")},
-        {id: activeRoute, label: breadcrumbSection},
-        {id: activeRoute, label: breadcrumbTitle}
-      ])
-
+      // Header bar with breadcrumb + command palette trigger
       block {
-        layout: horizontal, gap: spacing.2
-        Button(label: "", variant: "ghost") {
-          on click: { commandPaletteOpen = true }
-          Icon(name: "search", size: icon.md)
+        layout: horizontal, align: center, justify: between
+        padding: spacing.3
+        border-bottom: borders.default
+
+        Breadcrumb(items: [
+          {id: "home", label: t("Home")},
+          {id: activeRoute, label: breadcrumbSection},
+          {id: activeRoute, label: breadcrumbTitle}
+        ])
+
+        block {
+          layout: horizontal, gap: spacing.2
+          // Button has no @children, so the icon is its `iconOnly` and the
+          // label is the accessible name (an Icon child was dropped: spec#204).
+          Button(label: t("Search"), iconOnly: "search", variant: "ghost") {
+            on click: { commandPaletteOpen = true }
+          }
         }
+      }
+
+      // Main content
+      block {
+        grow: true
+        min-height: 0
+        overflow: auto
+        padding: spacing.4
+        @children
       }
     }
 
-    // Main content
-    block {
-      grow: true
-      overflow: auto
-      padding: spacing.4
-      @children
+    // Command palette overlay
+    CommandPalette(open: commandPaletteOpen, commands: items) {
+      on select(id): {
+        commandPaletteOpen = false
+        emit("navigate", id)
+      }
+      on close: { commandPaletteOpen = false }
     }
-  }
-
-  // Command palette overlay
-  CommandPalette(open: commandPaletteOpen, commands: items) {
-    on select(id): {
-      commandPaletteOpen = false
-      emit("navigate", id)
-    }
-    on close: { commandPaletteOpen = false }
   }
 }
