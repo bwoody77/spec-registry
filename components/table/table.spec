@@ -30,14 +30,16 @@ component Table(columns: array, rows: array, striped: boolean = false) {
       block {
         layout: horizontal
         border-bottom: borders.default
+        // Not surface-raised: that is the page's own white, so neither the
+        // stripe nor the hover could be seen (spec#204).
         background: match striped {
           true -> match rowIndex % 2 {
             0 -> "transparent",
-            _ -> semantic.surface-raised
+            _ -> semantic.surface-hover
           },
           _ -> "transparent"
         }
-        on hover { background: semantic.surface-raised }
+        on hover { background: semantic.interactive-bg }
 
         each columns as col {
           block {
