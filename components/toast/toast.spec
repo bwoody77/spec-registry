@@ -1,12 +1,38 @@
+// Toast — a status message that dismisses itself after `duration` ms.
+//
+// The timer starts at mount (spec#202: it used to start only on a mouse-enter
+// then mouse-leave, so a Toast nobody hovered never left) and starts over,
+// with the full duration, when `message`, `severity` or `duration` changes.
+// Hovering pauses it; leaving starts the full duration again. `duration: 0`
+// never dismisses itself, after a hover either: only the close button (or the
+// host) removes it. Each Toast keeps its own timer, and an unmounted one's
+// timer is cleared with it, so a removed Toast never runs `on dismiss`.
 component Toast(message: text, severity: string = "info", duration: number = 5000) {
   @state {
     hovered: false
   }
 
   @actions {
-    startDismiss() { delay("dismiss", duration) { emit("dismiss") } }
-    pauseDismiss() { clearDelay("dismiss") }
-    resumeDismiss() { delay("dismiss", duration) { emit("dismiss") } }
+    startDismiss() {
+      clearDelay("dismiss")
+      if duration > 0 && !hovered {
+        delay("dismiss", duration) { emit("dismiss") }
+      }
+    }
+    pauseDismiss() {
+      hovered = true
+      clearDelay("dismiss")
+    }
+    resumeDismiss() {
+      hovered = false
+      startDismiss()
+    }
+  }
+
+  @watch {
+    message!: { startDismiss() }
+    severity: { startDismiss() }
+    duration: { startDismiss() }
   }
 
   block {
