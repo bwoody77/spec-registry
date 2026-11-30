@@ -26,7 +26,11 @@ component BottomSheet(
   // Cap the sheet's width and centre it. Full-bleed by default, which is right
   // on a phone; on a tablet or a desktop breakpoint a sheet spanning 1200px
   // reads as a broken dialog. '' keeps the full-bleed behaviour.
-  maxWidth: string = ""
+  maxWidth: string = "",
+  // The sheet's accessible name. Without one a screen reader announces a
+  // nameless dialog, so a caller passes the same title its desktop dialog
+  // shows; "Dialog" (translated) is the fallback, as in Modal.
+  ariaLabel: text = ""
 ) {
   @state {
     showing: false
@@ -78,6 +82,7 @@ component BottomSheet(
     // The overlay container is `display:flex; justify-content:center`, so a
     // capped sheet centres itself — no margin trickery needed.
     sheetMaxWidth: maxWidth != "" ? maxWidth : "100%"
+    label: ariaLabel != "" ? ariaLabel : t("Dialog")
   }
 
   @actions {
@@ -128,8 +133,12 @@ component BottomSheet(
   overlay(visible: showing, anchor: "screen", align: "bottom", backdrop: "scrim") {
     on dismiss: doClose()
 
-    // Sheet
+    // Sheet. It declares the dialog itself (Vector I-6806), so the compiler
+    // gives it aria-modal and leaves the backdrop without a role: the backdrop
+    // is the one element a component cannot label.
     block {
+      role: "dialog"
+      aria-label: label
       height: sheetHeight
       // The ceiling that made a fitContent sheet unreachable (Vector #636):
       // at 95vh with the URL bar showing, the sheet overflowed the visible
