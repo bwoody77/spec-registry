@@ -395,6 +395,9 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
             // adornment, and callers place that adornment against a tab that
             // fills the column.
             fillColumn: !cell.grouped
+            // On the interactive tint in an underline strip, so the active
+            // label reads interactive-text (spec#244).
+            grouped: cell.grouped
           ) {
             on change(id): pickTab(id)
           }
@@ -553,7 +556,8 @@ component TabsItem(tab: object, active: boolean = false, variant: string = "pill
                    tabStop: boolean = true, focused: boolean = false,
                    countTone: string = "state", size: string = "md",
                    fillColumn: boolean = true, divider: boolean = false,
-                   labelScale: string = "", labelNoWrap: boolean = false) {
+                   labelScale: string = "", labelNoWrap: boolean = false,
+                   grouped: boolean = false) {
   @computed {
     // The ONLY thing size changes. The radius, the borders and the count badge
     // are untouched, so a small strip is the same control drawn tighter rather
@@ -572,16 +576,28 @@ component TabsItem(tab: object, active: boolean = false, variant: string = "pill
     itemBg:      (variant == 'pill' && active) ? semantic.interactive-bg
                    : ((variant == 'segmented' && active) ? semantic.surface : 'transparent')
     itemShadow:  (variant == 'segmented' && active) ? '0 1px 3px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)' : 'none'
-    itemBorder:  (variant == 'pill' && active) ? '1px solid #bfdbfe' : '1px solid transparent'
+    // The chip's edge is the theme's interactive edge (the Alert's and the
+    // grouped cell's), not a literal pale blue that outlined every themed chip
+    // in blue (spec#244).
+    itemBorder:  (variant == 'pill' && active) ? borders.interactive : '1px solid transparent'
     // underline: 2px indicator on the bottom. pill: keep bottom consistent
     // with the other three sides so the chip border is uniform.
     itemBorderBot: variant == 'underline'
                      ? (active ? ('2px solid ' + semantic.interactive) : '2px solid transparent')
-                     : ((variant == 'pill' && active) ? '1px solid #bfdbfe' : '1px solid transparent')
+                     : ((variant == 'pill' && active) ? borders.interactive : '1px solid transparent')
     hoverBg:     active ? (variant == 'pill' ? semantic.interactive-bg : (variant == 'segmented' ? semantic.surface : 'transparent'))
                    : (variant == 'segmented' ? 'transparent' : semantic.surface-hover)
-    fg:          active ? (variant == 'segmented' ? semantic.text-primary : semantic.interactive-hover) : semantic.text-secondary
-    iconFg:      active ? (variant == 'segmented' ? semantic.text-primary : semantic.interactive-hover) : semantic.text-tertiary
+    // The active label on the interactive tint (the pill's chip, or an
+    // underline grouped cell, whose fill is interactive-bg) is
+    // interactive-text, the shade a theme derives to read at 4.5:1 on that
+    // tint (spec#244). interactive-hover, kept for an underline tab on the
+    // bare strip, sat under 2:1 there in dark and bright-accent themes.
+    // `grouped` is passed by Tabs: `fillColumn: false` alone cannot say it,
+    // since PackedTabs passes that too.
+    onTint:      active && (variant == 'pill' || (variant == 'underline' && grouped))
+    activeFg:    variant == 'segmented' ? semantic.text-primary : (onTint ? semantic.interactive-text : semantic.interactive-hover)
+    fg:          active ? activeFg : semantic.text-secondary
+    iconFg:      active ? activeFg : semantic.text-tertiary
     // Count badge. toString guards a null (the badge is hidden then anyway, but
     // the computed still evaluates).
     countText: tab.count != null ? toString(tab.count) : ''
@@ -611,7 +627,7 @@ component TabsItem(tab: object, active: boolean = false, variant: string = "pill
                  : (active ? semantic.interactive-bg : semantic.surface-hover)
     countFg:   countTone == 'strong'
                  ? token.tab-countStrongColor
-                 : (active ? semantic.interactive-hover : semantic.text-tertiary)
+                 : (active ? semantic.interactive-text : semantic.text-tertiary)
     // Conditional attribute values must be named computeds, not inline
     // ternaries at the property.
     tabStopOrder: tabStop ? '0' : '-1'
