@@ -1,8 +1,9 @@
-
-
 component AppShell(
   breakpoint: string = "md",
-  mobileNav: string = "bottom-bar"
+  mobileNav: string = "bottom-bar",
+  // true: fill the parent (height 100%) instead of the screen, for a shell
+  // embedded in a panel or a demo frame.
+  fillParent: boolean = false
 ) {
   @state {
     isMobile: true
@@ -27,7 +28,9 @@ component AppShell(
     // Deliberately `dvh` and not `svh`: svh never resizes (no reflow as chrome
     // retracts) but leaves a band of background below the shell once the URL
     // bar hides. A shell should fill the screen; the reflow is the cost.
-    height: 100dvh
+    // `fillParent` trades that for the parent's height, when the shell is
+    // embedded rather than the page (spec#204).
+    height: fillParent ? "100%" : "100dvh"
     overflow: "hidden"
     layout: vertical
     scroll-boundary: "contain"
