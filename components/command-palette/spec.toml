@@ -1,8 +1,8 @@
 [package]
 name = "command-palette"
-version = "0.3.1"
+version = "0.4.0"
 category = "components"
-description = "Searchable command launcher overlay activated by keyboard shortcut"
+description = "Searchable command list in an overlay, with arrow-key navigation and groups"
 license = "MIT"
 
 [compatibility]
