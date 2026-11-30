@@ -196,6 +196,10 @@ fn computeFillDown(activeRow: number, activeCol: number, visibleColumns: list, r
     return { editedValues: editedValues, dirtyCells: dirtyCells, undoChanges: [] }
   }
   let col = visibleColumns[activeCol]
+  // A read-only column is never filled, as paste skips it (spec#204).
+  if col.editable == false {
+    return { editedValues: editedValues, dirtyCells: dirtyCells, undoChanges: [] }
+  }
   let sourceRow = rows[activeRow]
   let sourceRowId = toString(sourceRow[rowIdField])
   let sourceCk = _buildCellKey(sourceRowId, col.key)
@@ -347,7 +351,9 @@ component EditableGrid(
     }
 
     activateEdit() {
-      if activeRowData != null && activeColDef != null {
+      // `editable: false` holds on every way in: click, dblclick, Enter and
+      // F2 all come here (spec#204). A read-only grid marks every column.
+      if activeRowData != null && activeColDef != null && activeColDef.editable != false {
         let ck = activeRowData[rowIdField] + "::" + activeColDef.key
         let prev = editedValues.find(e => e.key == ck)
         editValue = prev != null ? prev.value : (activeRowData[activeColDef.key] != null ? activeRowData[activeColDef.key] + "" : "")
