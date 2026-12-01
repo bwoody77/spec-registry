@@ -2,8 +2,10 @@
 // changing the start recomputes the end options and, if the current end would
 // become invalid, auto-advances it. Emits a single change with the clamped
 // { start, end } pair so consumers never re-implement the rule. Values are
-// 24h "HH:MM"; `format` controls only the visible labels.
-component TimeRangePicker(startValue: string = "09:00", endValue: string = "10:00", minHour: number = 6, maxHour: number = 22, stepMinutes: number = 30, gapMinutes: number = 30, format: string = "24", startLabel: text = "", endLabel: text = "", disabled: boolean = false) {
+// 24h "HH:MM"; `format` controls only the visible labels. `error` rings both
+// selects red and marks them aria-invalid; it shows no message of its own, so
+// the caller says what is wrong in one line beside the pair.
+component TimeRangePicker(startValue: string = "09:00", endValue: string = "10:00", minHour: number = 6, maxHour: number = 22, stepMinutes: number = 30, gapMinutes: number = 30, format: string = "24", startLabel: text = "", endLabel: text = "", disabled: boolean = false, error: boolean = false) {
   @computed {
     startOpts: timeRangeStartOptions(minHour, maxHour, stepMinutes, gapMinutes, format)
     endOpts: timeRangeEndOptions(startValue, minHour, maxHour, stepMinutes, gapMinutes, format)
@@ -25,14 +27,14 @@ component TimeRangePicker(startValue: string = "09:00", endValue: string = "10:0
 
     block {
       grow: true
-      Select(options: startOpts, value: startValue, disabled: disabled, label: startLabel) {
+      Select(options: startOpts, value: startValue, disabled: disabled, label: startLabel, error: error) {
         on change(v): onStart(v)
       }
     }
     text("to") { style: type.label-sm, color: semantic.text-tertiary }
     block {
       grow: true
-      Select(options: endOpts, value: endValue, disabled: disabled, label: endLabel) {
+      Select(options: endOpts, value: endValue, disabled: disabled, label: endLabel, error: error) {
         on change(v): onEnd(v)
       }
     }
