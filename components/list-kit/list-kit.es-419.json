@@ -7,6 +7,10 @@
     "value": "Borrar todo",
     "draft": true
   },
+  "Done": {
+    "value": "Listo",
+    "draft": true
+  },
   "Move {r.label} left": {
     "value": "Mover {r.label} a la izquierda",
     "draft": true
@@ -19,8 +23,20 @@
     "value": "Quitar {label}",
     "draft": true
   },
+  "Reset to the Standard Columns": {
+    "value": "Volver a las columnas estándar",
+    "draft": true
+  },
   "Search": {
     "value": "Buscar",
+    "draft": true
+  },
+  "The standard columns. A change here is yours alone.": {
+    "value": "Las columnas estándar. Un cambio aquí solo le afecta a usted.",
+    "draft": true
+  },
+  "Your own columns.": {
+    "value": "Sus propias columnas.",
     "draft": true
   }
 }

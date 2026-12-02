@@ -20,6 +20,7 @@
 //   ListSheet       the same on a phone, a bottom sheet
 //   AppliedFilters  the chips row with Clear all
 //   ColumnsList     grouped column switches, for a Columns panel or sheet
+//   ListColumnsFoot a Columns panel's foot: whose columns, Reset, a hint, Done
 //
 // ListPickRow, ListFilterChip and ListEyebrow are this file's own parts. The
 // last two draw exactly what Vector's RemovableChip (shape 'pill') and
@@ -385,6 +386,44 @@ component ColumnsList(groups: list = [], movable: boolean = false) {
           }
         }
       }
+    }
+  }
+}
+
+// A Columns panel's foot, for a list whose columns are the viewer's own with
+// no operator default: whose columns these are (`own`), the way back to the
+// standard set, an optional `hint` line, and Done. Emits reset, done. Put it in
+// the panel's or sheet's `foot` slot. Vector's Fleet and Work orders (I-7068,
+// moved here in I-7104); a page whose foot also sets an operator default
+// (Vector's Crew) draws its own.
+component ListColumnsFoot(own: boolean = false, hint: text = '') {
+  @computed {
+    hasHint: hint != ''
+  }
+  block {
+    layout: vertical, gap: 6px
+    data-list-columns-foot: '1'
+    match own {
+      true -> {
+        block {
+          layout: horizontal, gap: 4px, align: center, wrap
+          text('Your own columns.') { color: semantic.text-tertiary, style: type.label-sm }
+          Button(label: 'Reset to the Standard Columns', variant: 'link', size: 'sm') { on click: emit("reset") }
+        }
+      }
+      _ -> {
+        block {
+          text('The standard columns. A change here is yours alone.') { color: semantic.text-tertiary, style: type.label-sm }
+        }
+      }
+    }
+    block {
+      visibility: hasHint
+      text(hint) { color: semantic.text-tertiary, style: type.label-sm }
+    }
+    block {
+      layout: horizontal, justify: end
+      Button(label: 'Done', variant: 'ghost', size: 'sm') { on click: emit("done") }
     }
   }
 }
