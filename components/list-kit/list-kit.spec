@@ -1,0 +1,407 @@
+// The list card kit: one toolbar for a list in a card (moved from Vector's
+// web-spec/src/components/kit/list-kit.spec, I-7039 / I-7064, so another app
+// and the phone emitters reuse it instead of copying it).
+//
+// A list sits in a card whose top bar is ONE toolbar:
+//
+//   [Search] [Show ▾] [Filters]  ·····  [Sort ▾] [Columns] [⋯] [Main action]
+//   (chips of what is applied, and Clear all, only while something is)
+//
+// A page leaves out a slot it has nothing for; it never moves a control
+// somewhere else. On a phone: Search · Show ▾ · Filters · ⋯, Sort and
+// Columns inside ⋯.
+//
+// The pieces:
+//   ListToolbar     the bar: a search box, then `start` and `end` slots
+//   ListToolButton  a toolbar button; `set` fills it (a non-default pick)
+//   ListPickMenu    Show ▾ and Sort ▾: one of N, counts in the menu
+//   ListPanel       a desktop panel under its trigger (Filters, Columns),
+//                   with a title, a scrolling body and a fixed foot
+//   ListSheet       the same on a phone, a bottom sheet
+//   AppliedFilters  the chips row with Clear all
+//   ColumnsList     grouped column switches, for a Columns panel or sheet
+//
+// ListPickRow, ListFilterChip and ListEyebrow are this file's own parts. The
+// last two draw exactly what Vector's RemovableChip (shape 'pill') and
+// SectionEyebrow (size 'label-xs') drew, so the move changes no pixel.
+
+@extern { menuFocusTrigger } from "@spec/components/anchored-menu.js"
+
+// A pick menu's rows (Show, Sort): each item as given, marked `on` when it is
+// the picked one. A heading row (`heading: true`) is a label, never a pick.
+fn listKitPickRows(items, value) {
+  return items |> map(i => ({
+    key: i.key,
+    label: i.label,
+    heading: i.heading == true,
+    count: i.count != null && i.count >= 0 ? "{i.count}" : '',
+    on: i.heading != true && i.key == value
+  }))
+}
+
+// The item a menu stands on, else null.
+fn listKitPicked(items, value) {
+  return items |> find(i => i.heading != true && i.key == value)
+}
+
+// The first pickable key: the menu's default ("All", "Last Name").
+fn listKitFirstKey(items) {
+  let picks = items |> filter(i => i.heading != true)
+  return length(picks) > 0 ? picks[0].key : ''
+}
+
+// The bar. `query` is the search box's text (the page owns it, so a tab
+// change can keep or clear it); every keystroke emits `search`. `compact`
+// is the phone: the box takes what the buttons leave, and the spacer between
+// `start` and `end` goes.
+component ListToolbar(query: string = '', searchLabel: text = 'Search', searchName: text = '', searchable: boolean = true, compact: boolean = false) {
+  @computed {
+    name: searchName != '' ? searchName : searchLabel
+    boxWidth: compact ? '100%' : '220px'
+    boxMin: compact ? '0px' : '140px'
+  }
+  block {
+    layout: horizontal, gap: 8px, align: center
+    padding: 8px 10px
+    border-bottom: borders.default
+    data-list-toolbar: '1'
+    block {
+      visibility: searchable
+      width: boxWidth
+      min-width: boxMin
+      TextInput(type: 'search', icon: 'search', size: 'sm', value: query, placeholder: searchLabel, ariaLabel: name) {
+        on change(v): emit("search", v)
+      }
+    }
+    @slot("start")
+    block {
+      visibility: !compact
+      grow: true
+    }
+    @slot("end")
+  }
+}
+
+// One toolbar button. `set` fills it in the interactive tint: Show on a pick
+// other than its first, Filters with a filter applied, a panel that is open.
+// `count` follows the label in the button's own color (Show's "Needs
+// attention 4"); `badge` is a filled count (Filters 2). Emits `press`; inside
+// a Popover's trigger the Popover opens it and `press` is ignored.
+component ListToolButton(label: text, icon: string = '', chevron: boolean = false, set: boolean = false, count: string = '', badge: string = '', ariaLabel: text = '', iconOnly: boolean = false, haspopup: string = 'dialog', expanded: boolean = false) {
+  @computed {
+    bg: set ? semantic.interactive-bg : semantic.surface
+    hoverBg: set ? semantic.interactive-bg-strong : semantic.surface-hover
+    fg: set ? semantic.interactive-text : semantic.text-primary
+    ring: set ? borders.interactive : borders.strong
+    countColor: set ? semantic.interactive-text : semantic.text-tertiary
+    name: ariaLabel != '' ? ariaLabel : label
+    hasCount: count != ''
+    hasBadge: badge != ''
+    hasIcon: icon != ''
+    showLabel: !iconOnly
+    padX: iconOnly ? '8px' : '11px'
+  }
+  button {
+    height: 32px
+    padding-y: 0
+    padding-x: padX
+    border: ring
+    border-radius: 8px
+    background: bg
+    cursor: 'pointer'
+    layout: horizontal, gap: 6px, align: center
+    aria-label: name
+    aria-haspopup: haspopup
+    aria-expanded: expanded
+    on hover { background: hoverBg }
+    on click: emit("press")
+    block {
+      visibility: hasIcon
+      layout: horizontal, align: center
+      Icon(name: icon, size: 16, color: fg)
+    }
+    text(label) { visibility: showLabel, color: fg, style: type.label-md, white-space: 'nowrap' }
+    text(count) { visibility: hasCount, color: countColor, style: type.label-md, white-space: 'nowrap' }
+    block {
+      visibility: hasBadge
+      layout: horizontal, align: center
+      padding: 0 6px
+      border-radius: 999px
+      background: semantic.interactive
+      text(badge) { color: semantic.on-interactive, style: type.label-xs }
+    }
+    block {
+      visibility: chevron
+      layout: horizontal, align: center
+      Icon(name: 'chevron-down', size: 14, color: fg)
+    }
+  }
+}
+
+// Show ▾ and Sort ▾. `items` is [{ key, label, count?, heading? }]; a heading
+// is a small label between picks ("Seat"). The trigger reads
+// "<prefix>: <picked label>" (just the prefix when `compact`); with `tint`
+// a pick other than the first fills it and carries its count. Emits
+// pick(key). The menu is one of N, so its rows are menuitemradio.
+component ListPickMenu(items: list = [], value: string = '', prefix: text = '', compact: boolean = false, tint: boolean = true) {
+  @computed {
+    rows: listKitPickRows(items, value)
+    picked: listKitPicked(items, value)
+    pickedLabel: picked != null ? picked.label : ''
+    isSet: tint && value != listKitFirstKey(items)
+    triggerLabel: compact ? prefix : prefix + ': ' + pickedLabel
+    pickedCount: picked != null && picked.count != null && picked.count >= 0 ? "{picked.count}" : ''
+    countText: isSet && !compact ? pickedCount : ''
+    name: prefix + ': ' + pickedLabel
+  }
+  Popover(placement: 'bottom', closeOnContentClick: true, lazy: true) {
+    slot("trigger") {
+      ListToolButton(label: triggerLabel, chevron: true, set: isSet, count: countText, ariaLabel: name, haspopup: 'menu')
+    }
+    slot("content") {
+      block {
+        layout: vertical, gap: 1px
+        min-width: 200px
+        role: 'menu'
+        aria-label: prefix
+        data-list-pick-menu: '1'
+        each rows as m (m.key) {
+          block {
+            visibility: m.heading
+            padding: 8px 10px 2px
+            ListEyebrow(label: m.label)
+          }
+          block {
+            visibility: !m.heading
+            layout: vertical
+            ListPickRow(row: m) {
+              on pick(k): emit("pick", k)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// One pick in a ListPickMenu: its label and count, tinted when picked.
+component ListPickRow(row: object) {
+  @computed {
+    bg: row.on ? semantic.interactive-bg : 'transparent'
+    fg: row.on ? semantic.interactive-text : semantic.text-primary
+    countFg: row.on ? semantic.interactive-text : semantic.text-tertiary
+  }
+  button {
+    width: 100%
+    layout: horizontal, gap: 16px, align: center
+    padding: 7px 10px
+    border: 'none'
+    border-radius: 6px
+    background: bg
+    cursor: 'pointer'
+    role: 'menuitemradio'
+    aria-checked: row.on
+    data-list-pick: row.key
+    on hover { background: semantic.surface-hover }
+    on click: emit("pick", row.key)
+    text(row.label) { color: fg, style: type.body-sm, grow: true, text-align: start }
+    text(row.count) { color: countFg, style: type.mono-sm }
+  }
+}
+
+// A desktop panel under its trigger (Filters, Columns): the caller owns
+// `open` (so Done can close it) and puts the trigger in slot "trigger", the
+// body in its children and the buttons in slot "foot". The body scrolls
+// inside `maxHeight`; the title and the foot stay put. A click outside or
+// Escape emits `close` (Escape puts focus back on the trigger).
+component ListPanel(open: boolean = false, title: text = '', width: string = '320px', maxHeight: string = 'min(560px, calc(100dvh - 120px))') {
+  @actions {
+    onKey(event) {
+      if event.key != 'Escape' || open == false { return }
+      event.stopPropagation()
+      emit("close")
+      menuFocusTrigger(event)
+    }
+  }
+  block {
+    inline: true
+    on key-down(event): onKey(event)
+    block {
+      data-menu-trigger: 'true'
+      @slot("trigger")
+    }
+    block {
+      visibility: open
+      anchor: 'bottom'
+      width: width
+      max-height: maxHeight
+      background: semantic.surface
+      border: borders.default
+      border-radius: 10px
+      shadow: elevation.floating
+      z-index: 200
+      layout: vertical
+      role: 'dialog'
+      aria-label: title
+      data-list-panel: title
+      block {
+        padding: 12px 12px 4px
+        text(title) { color: semantic.text-tertiary, style: type.label-sm }
+      }
+      block {
+        layout: vertical
+        grow: true
+        min-height: 0
+        overflow: auto
+        padding: 0 12px
+        @children
+      }
+      block {
+        visibility: hasSlot("foot")
+        layout: vertical, gap: 6px
+        border-top: borders.default
+        padding: 8px 12px 10px
+        @slot("foot")
+      }
+    }
+    block {
+      visibility: open
+      position: 'fixed'
+      top: 0px
+      left: 0px
+      right: 0px
+      bottom: 0px
+      z-index: 190
+      tabindex: "-1"
+      cursor: 'default'
+      on click: emit("close")
+    }
+  }
+}
+
+// The phone's panel: a bottom sheet with the title, a scrolling body and a
+// fixed foot. Emits `close` (a swipe down or the scrim).
+component ListSheet(open: boolean = false, title: text = '') {
+  BottomSheet(open: open, fitContent: true, showHandle: false, ariaLabel: title) {
+    on close: emit("close")
+    block {
+      layout: vertical
+      max-height: '85dvh'
+      data-list-sheet: title
+      block {
+        padding: 14px 16px 6px
+        text(title) { color: semantic.text-primary, style: type.body-md-strong }
+      }
+      block {
+        layout: vertical
+        grow: true
+        min-height: 0
+        overflow: auto
+        padding: 0 16px
+        @children
+      }
+      block {
+        visibility: hasSlot("foot")
+        layout: vertical, gap: 8px
+        border-top: borders.default
+        padding: 10px 16px 18px
+        @slot("foot")
+      }
+    }
+  }
+}
+
+// What is applied, as chips under the toolbar, each with its ✕, then Clear
+// all. Takes no room while `chips` is empty. `chips` is [{ key, label }];
+// emits remove(key) and clearAll.
+component AppliedFilters(chips: list = []) {
+  @computed {
+    any: length(chips) > 0
+  }
+  block {
+    visibility: any
+    layout: horizontal, gap: 6px, align: center, wrap
+    padding: 7px 10px
+    border-bottom: borders.subtle
+    role: 'group'
+    aria-label: 'Applied filters'
+    data-applied-filters: '1'
+    each chips as c (c.key) {
+      ListFilterChip(label: c.label, value: c.key) {
+        on remove(v): emit("remove", v)
+      }
+    }
+    Button(label: 'Clear All', variant: 'link', size: 'sm') { on click: emit("clearAll") }
+  }
+}
+
+// A Columns panel's body: the grid's headings, each with its columns, a
+// switch per column. `groups` is [{ key, label, rows: [{ key, label, name,
+// shown }] }]; `label` is the column's heading words, `name` what it is
+// written out. Emits toggle({ key, show }).
+component ColumnsList(groups: list = []) {
+  block {
+    layout: vertical
+    data-columns-list: '1'
+    each groups as g (g.key) {
+      block {
+        padding: 10px 0 4px
+        ListEyebrow(label: g.label)
+      }
+      each g.rows as r (r.key) {
+        block {
+          layout: horizontal, gap: 10px, align: center
+          padding: 6px 0
+          border-top: borders.subtle
+          data-column-row: r.key
+          block {
+            layout: vertical, gap: 1px
+            grow: true
+            min-width: 0
+            text(r.label) { color: semantic.text-primary, style: type.body-sm }
+            text(r.name) { color: semantic.text-tertiary, style: type.label-sm }
+          }
+          Toggle(label: '', checked: r.shown, ariaLabel: r.name) {
+            on change(v): emit("toggle", { key: r.key, show: v })
+          }
+        }
+      }
+    }
+  }
+}
+
+// One applied filter: its words and a ✕ that emits remove(value). The pill is
+// a plain block holding the ✕ button (a button inside a button is invalid).
+component ListFilterChip(label: string, value: string = '') {
+  @computed {
+    removeAria: t("Remove {label}")
+  }
+  block {
+    padding-y: 3px
+    padding-x: 4px
+    padding-left: 9px
+    border-radius: 999px
+    background: semantic.interactive-bg
+    border: borders.interactive
+    layout: horizontal, gap: 4px, align: center
+    data-applied-filter: value
+    text(label) { color: semantic.interactive-text, style: type.label-sm-strong, white-space: 'nowrap' }
+    Button(label: removeAria, iconOnly: 'x', variant: 'ghost', size: 'sm') {
+      on click: emit("remove", value)
+    }
+  }
+}
+
+// The small heading over a group of rows ("Seat", a column group): written
+// in sentence case and painted uppercase, so a screen reader reads the word.
+component ListEyebrow(label: text) {
+  block {
+    layout: vertical
+    text(label) {
+      color: semantic.text-tertiary
+      style: type.label-xs-strong
+      letter-spacing: '0.06em'
+      text-transform: 'uppercase'
+    }
+  }
+}

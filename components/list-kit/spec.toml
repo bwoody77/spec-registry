@@ -1,0 +1,13 @@
+[package]
+name = "list-kit"
+version = "0.1.0"
+category = "components"
+description = "List card toolbar kit: toolbar, tool button, pick menu, filter panel and sheet, applied-filter chips, column switches"
+license = "MIT"
+
+[compatibility]
+spec = ">=0.1.0"
+
+[source]
+origin = "@spec/components"
+file = "list-kit.spec"

@@ -1,0 +1,18 @@
+{
+  "Applied filters": {
+    "value": "Filtros aplicados",
+    "draft": true
+  },
+  "Clear All": {
+    "value": "Borrar todo",
+    "draft": true
+  },
+  "Remove {label}": {
+    "value": "Quitar {label}",
+    "draft": true
+  },
+  "Search": {
+    "value": "Buscar",
+    "draft": true
+  }
+}
