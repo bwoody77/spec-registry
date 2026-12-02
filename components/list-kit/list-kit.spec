@@ -372,7 +372,7 @@ component ColumnsList(groups: list = []) {
 
 // One applied filter: its words and a ✕ that emits remove(value). The pill is
 // a plain block holding the ✕ button (a button inside a button is invalid).
-component ListFilterChip(label: string, value: string = '') {
+component ListFilterChip(label: text, value: string = '') {
   @computed {
     removeAria: t("Remove {label}")
   }
