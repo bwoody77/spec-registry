@@ -214,7 +214,11 @@ component ListPickRow(row: object) {
 // body in its children and the buttons in slot "foot". The body scrolls
 // inside `maxHeight`; the title and the foot stay put. A click outside or
 // Escape emits `close` (Escape puts focus back on the trigger).
-component ListPanel(open: boolean = false, title: text = '', width: string = '320px', maxHeight: string = 'min(560px, calc(100dvh - 120px))') {
+// `placement` is the panel's `anchor:`: 'bottom' (the default) starts it at
+// the trigger's left edge; 'bottom-end' lines its right edge up with the
+// trigger's, for a trigger at the right end of the toolbar (Vector Crew's
+// Columns, I-7062).
+component ListPanel(open: boolean = false, title: text = '', width: string = '320px', maxHeight: string = 'min(560px, calc(100dvh - 120px))', placement: string = 'bottom') {
   @actions {
     onKey(event) {
       if event.key != 'Escape' || open == false { return }
@@ -232,7 +236,7 @@ component ListPanel(open: boolean = false, title: text = '', width: string = '32
     }
     block {
       visibility: open
-      anchor: 'bottom'
+      anchor: placement
       width: width
       max-height: maxHeight
       background: semantic.surface
