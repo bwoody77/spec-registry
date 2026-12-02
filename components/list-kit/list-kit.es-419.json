@@ -7,6 +7,14 @@
     "value": "Borrar todo",
     "draft": true
   },
+  "Move {r.label} left": {
+    "value": "Mover {r.label} a la izquierda",
+    "draft": true
+  },
+  "Move {r.label} right": {
+    "value": "Mover {r.label} a la derecha",
+    "draft": true
+  },
   "Remove {label}": {
     "value": "Quitar {label}",
     "draft": true

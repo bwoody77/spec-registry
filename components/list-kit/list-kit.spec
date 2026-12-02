@@ -343,7 +343,12 @@ component AppliedFilters(chips: list = []) {
 // switch per column. `groups` is [{ key, label, rows: [{ key, label, name,
 // shown }] }]; `label` is the column's heading words, `name` what it is
 // written out. Emits toggle({ key, show }).
-component ColumnsList(groups: list = []) {
+//
+// `movable` (Vector's Fleet, I-7066: its columns reorder) draws a ← and → per
+// row, which emit move({ key, dir }) with dir -1 or 1; a row then also
+// carries `first` and `last`, which grey the arrow that has nowhere to go.
+// The page owns the order. Off by default, which is what Crew draws.
+component ColumnsList(groups: list = [], movable: boolean = false) {
   block {
     layout: vertical
     data-columns-list: '1'
@@ -364,6 +369,16 @@ component ColumnsList(groups: list = []) {
             min-width: 0
             text(r.label) { color: semantic.text-primary, style: type.body-sm }
             text(r.name) { color: semantic.text-tertiary, style: type.label-sm }
+          }
+          block {
+            visibility: movable
+            layout: horizontal, gap: 2px, align: center
+            Button(label: t("Move {r.label} left"), variant: 'ghost', size: 'sm', iconOnly: 'arrow-left', disabled: r.first == true) {
+              on click: emit("move", { key: r.key, dir: -1 })
+            }
+            Button(label: t("Move {r.label} right"), variant: 'ghost', size: 'sm', iconOnly: 'arrow-right', disabled: r.last == true) {
+              on click: emit("move", { key: r.key, dir: 1 })
+            }
           }
           Toggle(label: '', checked: r.shown, ariaLabel: r.name) {
             on change(v): emit("toggle", { key: r.key, show: v })
