@@ -250,12 +250,16 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
     // overflow: 'more' only. The strip's content width, the More button's
     // width (0 until it has been drawn once), each tab's width as last laid
     // out ([{ id, w }]), whether the menu is open, and which menu row holds
-    // focus ('' while closed, so reopening is a false→true `focus:` again).
+    // focus ('' while closed, so reopening is a false→true `focus:` again),
+    // and whether the keyboard drives the open menu: its focused row draws the
+    // focus ring only then (I-7192). A mouse open focuses the first row too,
+    // and a ring there would read as a selection.
     stripW: 0
     moreW: 0
     tabWidths: []
     menuOpen: false
     menuFocusId: ''
+    menuKeyed: false
   }
 
   @computed {
@@ -412,6 +416,7 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
     closeMenu() {
       menuOpen = false
       menuFocusId = ''
+      menuKeyed = false
     }
     toggleMenu() {
       if menuOpen { closeMenu() } else { openMenu(true) }
@@ -436,6 +441,9 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
     // (toggle) and a row's own click (pick), so only these are handled here.
     onMoreKey(event) {
       let k = event.key
+      // Enter and Space fire their click after this keydown, so a menu they
+      // open is keyboard-driven from its first frame.
+      if k == 'Enter' || k == ' ' { menuKeyed = true }
       if k == 'Escape' {
         if menuOpen {
           event.stopPropagation()
@@ -446,11 +454,13 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
       }
       if k == 'ArrowDown' || k == 'ArrowUp' {
         event.preventDefault()
+        menuKeyed = true
         if menuOpen { moveMenu(k) } else { openMenu(k == 'ArrowDown') }
         return
       }
       if (k == 'Home' || k == 'End') && menuOpen {
         event.preventDefault()
+        menuKeyed = true
         moveMenu(k)
       }
     }
@@ -561,7 +571,7 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
             z-index: 200
             layout: vertical, gap: 1px
             each hiddenTabs as tab (tab.id) {
-              TabsMenuRow(tab: tab, focused: tab.id == menuFocusId, countTone: countTone) {
+              TabsMenuRow(tab: tab, focused: tab.id == menuFocusId, ring: menuKeyed, countTone: countTone) {
                 on pick(id): pickFromMenu(id)
               }
             }
@@ -1144,13 +1154,21 @@ component TabsMoreButton(label: text = "More", name: text = "", open: boolean = 
 // One row of a More menu: a hidden tab's icon, label and count, as the row
 // would have drawn them. A menuitem, reached by the menu's arrow keys
 // (`focused`), never by Tab (tabindex -1). Emits pick(id).
-component TabsMenuRow(tab: object, focused: boolean = false, countTone: string = "state") {
+// The focused row draws the approved mockup's keyboard ring (I-7192): 2px of
+// the interactive blue inside the row's corners, in place of the browser's
+// dark outline, which no row draws. `ring` is off while the mouse opened the
+// menu, so a mouse user sees only the hover tint.
+component TabsMenuRow(tab: object, focused: boolean = false, ring: boolean = false, countTone: string = "state") {
   @computed {
     countText: tab.count != null ? toString(tab.count) : ''
     // The inactive tab's badge, as TabsItem draws it, or the strip's strong
     // fill when it asked for one.
     countBg: countTone == 'strong' ? token.tab-countStrongBg : semantic.surface-hover
     countFg: countTone == 'strong' ? token.tab-countStrongColor : semantic.text-tertiary
+    // A border, not an inset shadow: Android draws `inset` as an elevation.
+    // Always 2px wide (transparent off the ring), inside 2px less padding, so
+    // the ring never moves the row's content.
+    ringBorder: '2px solid ' + (focused && ring ? semantic.interactive : 'transparent')
   }
 
   button {
@@ -1160,10 +1178,11 @@ component TabsMenuRow(tab: object, focused: boolean = false, countTone: string =
     data-tab-id: tab.id
     width: 100%
     layout: horizontal, gap: 12px, align: center
-    padding: 7px 10px
-    border: 'none'
+    padding: 5px 8px
+    border: ringBorder
     border-radius: 6px
     background: 'transparent'
+    outline: 'none'
     cursor: 'pointer'
     on hover { background: semantic.surface-hover }
     on click: emit("pick", tab.id)
