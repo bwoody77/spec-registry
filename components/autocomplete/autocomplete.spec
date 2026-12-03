@@ -41,7 +41,14 @@
 //     tag inputs, or any field where a free string is sometimes valid.
 //
 // Props
-//   options:      [{ label, value }] — list of suggestions.
+//   options:      [{ label, value, detail? }] — list of suggestions. An
+//                                       option's `detail` (0.13.0) is drawn as
+//                                       a second, smaller gray line under its
+//                                       label ("1981-03-02 · 165 lb" under a
+//                                       person's name). Filtering and Enter's
+//                                       exact match read the label only. An
+//                                       option without one is a single line,
+//                                       as before.
 //   value:        string             — currently-selected `value`. In
 //                                       strict mode, the input shows the
 //                                       matching option's `label` while
@@ -492,6 +499,16 @@ component Autocomplete(
             text(opt.label) {
               style: idx == safeIndex ? type.body-md-strong : type.body-md
               color: idx == safeIndex ? semantic.interactive : semantic.text-primary
+            }
+            // The optional second line (Vector I-7134): what tells two options
+            // of one label apart, such as two people of one name. It stays
+            // gray on the highlighted row; only the label takes the highlight.
+            // Hidden (display:none) when absent, so a one-line option keeps
+            // its height.
+            text(opt.detail != null ? opt.detail : '') {
+              visibility: opt.detail != null && opt.detail != ''
+              style: type.label-sm
+              color: semantic.text-tertiary
             }
           }
         }
