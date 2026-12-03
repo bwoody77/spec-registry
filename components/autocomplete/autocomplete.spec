@@ -504,11 +504,15 @@ component Autocomplete(
             // of one label apart, such as two people of one name. It stays
             // gray on the highlighted row; only the label takes the highlight.
             // Hidden (display:none) when absent, so a one-line option keeps
-            // its height.
-            text(opt.detail != null ? opt.detail : '') {
+            // its height. In a block of its own, as Select's `sub`: a text is
+            // an inline span, and a bare one ran on after the label on the
+            // same line (0.13.0) instead of under it.
+            block {
               visibility: opt.detail != null && opt.detail != ''
-              style: type.label-sm
-              color: semantic.text-tertiary
+              text(opt.detail != null ? opt.detail : '') {
+                style: type.label-sm
+                color: semantic.text-tertiary
+              }
             }
           }
         }
