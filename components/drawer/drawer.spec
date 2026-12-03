@@ -22,7 +22,12 @@
 // `phoneCard: true` keeps the floating card on a phone. Modal's `fullBleed` is
 // the same geometry, chosen by the caller; here it follows the window, so a
 // window resized across 640px switches in place without closing.
-component Drawer(open: boolean = false, title: text = "", width: string = "280px", phoneCard: boolean = false) {
+//
+// THE PANEL IS NAMED BY ITS CALLER (Vector I-7226): `ariaLabel`, else `title`,
+// else "Drawer", as Modal does. Every panel used to be announced "Drawer", so a
+// screen-reader user could not tell the approvals drawer from the profile one.
+// Set `ariaLabel` when the title is empty or says less than the drawer holds.
+component Drawer(open: boolean = false, title: text = "", width: string = "280px", phoneCard: boolean = false, ariaLabel: text = "") {
   @state {
     showing: false
   }
@@ -33,6 +38,9 @@ component Drawer(open: boolean = false, title: text = "", width: string = "280px
   @viewport { sm: 640px }
 
   @computed {
+    // The panel's accessible name. Hoisted for the reason below: an inline
+    // ternary on a prop is evaluated once at mount and never re-read.
+    label: ariaLabel != "" ? ariaLabel : (title != "" ? title : t("Drawer"))
     full: !sm && !phoneCard
     // Hoisted for the reason modal.spec gives: an inline ternary on a prop is
     // evaluated once at mount and never re-read.
@@ -166,7 +174,7 @@ component Drawer(open: boolean = false, title: text = "", width: string = "280px
       transition: transition.expand
       transform: panelTransform
       role: "dialog"
-      aria-label: "Drawer"
+      aria-label: label
 
       layout: vertical
 
