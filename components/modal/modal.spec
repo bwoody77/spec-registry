@@ -18,7 +18,9 @@
 //               corners, full height. For a phone sheet whose content is a
 //               calendar, a picker, or a form long enough that a 95vw x 90dvh
 //               card is just a smaller window onto the same scrolling. Ignores
-//               `width`. Off by default, so no existing dialog moves.
+//               `width`. Off by default, so no existing dialog moves. Keeps
+//               the header and the last row clear of the notch and the home
+//               bar (safe-area insets).
 //   dialogShadow — shadow for the dialog. Defaults to elevation.floating. Apps
 //               whose design system specifies a heavier dialog shadow can pass
 //               their own rather than having every dialog flatten on adoption.
@@ -77,6 +79,14 @@ component Modal(
     dialogRadius:    fullBleed ? "0px"    : "14px"
     // A shadow on an edge-to-edge sheet has nothing to fall on.
     dialogShadowValue: fullBleed ? "none" : shadowValue
+    // The notch and the home bar (Vector I-7198). A full-bleed sheet's header
+    // and its Done row sit exactly where they are, so it reserves the insets
+    // with two spacers. Not padding: Spec blocks are content-box outside an
+    // app that sets border-box, and padding on a 100dvh box would push it
+    // past the screen by the insets. `0px` on a centred dialog, and wherever
+    // the device has none, so nothing moves there.
+    insetTop:    fullBleed ? "env(safe-area-inset-top)"    : "0px"
+    insetBottom: fullBleed ? "env(safe-area-inset-bottom)" : "0px"
   }
 
   @actions {
@@ -170,6 +180,9 @@ component Modal(
 
       layout: vertical
 
+      // Safe-area spacer (top). Zero height unless full bleed.
+      block { min-height: insetTop }
+
       // Header — not built at all when the caller supplies its own. A `match`,
       // not `visibility: chrome`: hidden is not absent, and a hidden header left
       // the title's words and a Close button in every chrome-off dialog, so a
@@ -223,6 +236,9 @@ component Modal(
         overflow: "auto"
         @children
       }
+
+      // Safe-area spacer (bottom), under the body.
+      block { min-height: insetBottom }
     }
   }
 }
