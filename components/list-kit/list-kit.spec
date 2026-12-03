@@ -121,8 +121,8 @@ component ListToolButton(label: text, icon: string = '', chevron: boolean = fals
       layout: horizontal, align: center
       Icon(name: icon, size: 16, color: fg)
     }
-    text(label) { visibility: showLabel, color: fg, style: type.label-md, white-space: 'nowrap' }
-    text(count) { visibility: hasCount, color: countColor, style: type.label-md, white-space: 'nowrap' }
+    text(label) { visibility: showLabel, color: fg, style: type.body-md, white-space: 'nowrap' }
+    text(count) { visibility: hasCount, color: countColor, style: type.body-md, white-space: 'nowrap' }
     block {
       visibility: hasBadge
       layout: horizontal, align: center
