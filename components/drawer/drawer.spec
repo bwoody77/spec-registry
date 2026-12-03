@@ -12,12 +12,45 @@
 //
 // If an edge-anchored drawer is wanted, that is a different component (or an
 // `align` on the overlay plus a full-height panel), not this prop.
-component Drawer(open: boolean = false, title: text = "", width: string = "280px") {
+//
+// ON A PHONE (under 640px) THE PANEL IS THE WHOLE SCREEN (Vector I-7198). A
+// 90vw x 90dvh box floating over a scrim is a smaller window onto the same
+// scrolling, with a strip of dimmed page around it that nobody can use. Below
+// `sm` the panel is 100vw x 100dvh, with no shadow (nothing to fall on at the
+// screen edge), and the header stays at the top so Close is always in reach.
+// It still slides in from the right, which on a phone reads as a page push.
+// `phoneCard: true` keeps the floating card on a phone. Modal's `fullBleed` is
+// the same geometry, chosen by the caller; here it follows the window, so a
+// window resized across 640px switches in place without closing.
+component Drawer(open: boolean = false, title: text = "", width: string = "280px", phoneCard: boolean = false) {
   @state {
     showing: false
   }
 
+  // `sm` is the standard 640px (the compiler accepts `sm` only at that width).
+  // On iOS and Android every threshold is a constant false, so `full` is true
+  // there; both draw Drawer natively and ignore the panel geometry.
+  @viewport { sm: 640px }
+
   @computed {
+    full: !sm && !phoneCard
+    // Hoisted for the reason modal.spec gives: an inline ternary on a prop is
+    // evaluated once at mount and never re-read.
+    panelWidth: full ? "100vw" : width
+    panelMaxWidth: full ? "100vw" : "90vw"
+    // min + max rather than `height`, as in modal.spec: jsdom drops a `dvh`
+    // height, so only this form can be asserted.
+    panelMinHeight: full ? "100dvh" : "0px"
+    panelMaxHeight: full ? "100dvh" : "90dvh"
+    panelShadow: full ? "none" : elevation.floating
+    // The notch and the home bar. A full-screen panel's header and last rows
+    // sit exactly where they are, so it reserves the insets with two spacers
+    // rather than padding: Spec blocks are content-box outside an app that
+    // sets border-box, and padding on a 100dvh box would push it past the
+    // screen by the insets. `0px` off a phone, and wherever there are none.
+    insetTop: full ? "env(safe-area-inset-top)" : "0px"
+    insetBottom: full ? "env(safe-area-inset-bottom)" : "0px"
+
     // The open value is `none`, NOT `translateX(0)`. Any transform other than
     // none — including an identity one — makes the panel the containing block
     // for position:fixed descendants, which silently breaks positionDropdown:
@@ -105,8 +138,9 @@ component Drawer(open: boolean = false, title: text = "", width: string = "280px
     // Collapsing is behaviour-preserving for what was VISIBLE: the surviving
     // block is identical to both originals, and exactly one was ever shown.
     block {
-      width: width
-      max-width: 90vw
+      width: panelWidth
+      max-width: panelMaxWidth
+      min-height: panelMinHeight
       // The overlay is `align: center`, and centring neither stretches a flex
       // child nor clamps it — so without this the panel sized to its CONTENT
       // and grew past the top and bottom of the window. `lockBodyScroll()`
@@ -125,9 +159,9 @@ component Drawer(open: boolean = false, title: text = "", width: string = "280px
       // last rows (modal.spec's dialogMaxHeight carries the same note); a
       // ceiling rather than a height because a drawer holding three rows must
       // still be three rows tall.
-      max-height: 90dvh
+      max-height: panelMaxHeight
       background: semantic.surface
-      shadow: elevation.floating
+      shadow: panelShadow
       overflow: "auto"
       transition: transition.expand
       transform: panelTransform
@@ -135,6 +169,9 @@ component Drawer(open: boolean = false, title: text = "", width: string = "280px
       aria-label: "Drawer"
 
       layout: vertical
+
+      // Safe-area spacer (top). Zero height off a full-screen phone panel.
+      block { min-height: insetTop }
 
       // Header
       block {
@@ -183,6 +220,9 @@ component Drawer(open: boolean = false, title: text = "", width: string = "280px
         overflow: "auto"
         @children
       }
+
+      // Safe-area spacer (bottom), under the scrolling body.
+      block { min-height: insetBottom }
     }
   }
 }
