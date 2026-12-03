@@ -14,6 +14,36 @@
 //             Receipts, where it is what an iOS build draws natively)
 // overflow: 'wrap' (grid auto-fit) | 'scroll' (single row, auto-scroll)
 //           | 'grow' (equal-width columns filling the row)
+//           | 'more' (single row of the tabs that fit, the rest in a More menu)
+//
+// 'more' (Vector I-7150) is the answer for a mouse. A 'scroll' strip hides its
+// bar (see `scrollbar: none` below), so a mouse reaches the tabs past the edge
+// only with Shift+wheel, and a touch laptop cannot be told from a mouse. Under
+// 'more' the row holds as many tabs as fit, in order, and a "More ▾" button at
+// its end opens a menu of the rest, each with its count. Widening the strip
+// moves tabs back out of the menu; when every tab fits, More is not drawn.
+//
+//   Tabs(tabs: views, activeTab: view, variant: 'underline', overflow: 'more',
+//        ariaLabel: 'Crew views') {
+//     on change(id): setView(id)
+//   }
+//
+//   - The ACTIVE tab never hides. When it would not fit, it takes the row's
+//     last place and the tab(s) it displaces move into the menu (GitHub's
+//     UnderlineNav does the same), so More never has to say which tab is on.
+//   - The strip keeps its height: More is drawn with a tab's padding and line.
+//   - Each tab is measured where it stands (`on resize`), and `_tabsMoreSplit`
+//     picks the row from those widths. A tab that has never been laid out has
+//     no width yet, and then every tab is shown for that one layout, which
+//     measures it; a hidden tab keeps the width it last had.
+//   - Keyboard: the row is the tablist (arrows move between ITS tabs, as in the
+//     other modes); More is its own Tab stop, a menu button. Enter, Space or ↓
+//     opens the menu on its first row (↑ on its last); ↑ ↓ Home End move; Enter
+//     picks (the tab, now in the row, takes focus); Escape closes it and puts
+//     focus back on More; Tab closes it and moves on.
+//   - `moreLabel` (default "More") is the button's word; its accessible name is
+//     "<moreLabel> tabs". On iOS Tabs is the native control and ignores
+//     `overflow`; Android draws this component, menu included.
 //
 // 'wrap' gives every tab a 110px minimum so the wrapped rows line up as a
 // grid. When a strip has MANY tabs of uneven length that floor stops paying
@@ -67,6 +97,8 @@
 //
 // Providing it wraps each tab in a presentational cell (see below). NOT
 // providing it renders exactly what this component rendered without it.
+@extern { menuFocusLeft, menuFocusTrigger } from "@spec/components/anchored-menu.js"
+
 // Index of the tab carrying `id`, or 0 when it isn't in the list (an activeTab
 // pointing at a removed tab must not strand the arrow keys).
 fn _tabIndexOfId(items: array, id: string) -> number {
@@ -81,6 +113,75 @@ fn _tabIndexOfId(items: array, id: string) -> number {
 fn _tabWrap(index: number, delta: number, len: number) -> number {
   if len <= 0 { return 0 }
   return ((index + delta) % len + len) % len
+}
+
+// ── overflow: 'more' ────────────────────────────────────────────────────
+//
+// Whether a tab carrying `id` is in `items`.
+fn _tabsHasId(items: array, id: string) -> boolean {
+  for item in items {
+    if item.id == id { return true }
+  }
+  return false
+}
+
+// A tab's measured width from `widths` ([{ id, w }]), or -1 when it has never
+// been laid out.
+fn _tabsWidthOf(widths: array, id: string) -> number {
+  for m in widths {
+    if m.id == id { return m.w }
+  }
+  return -1
+}
+
+// Which tabs stand in the row and which go into More, as { shown, hidden },
+// both in the strip's order.
+//
+// `avail` is the strip's content width, `moreW` the More button's (an estimate
+// until it has been drawn once), `gap` the space between two items.
+//
+// Everything shows when it all fits, when the strip has not been measured yet
+// (avail 0), or when some tab has no width yet: showing it is what measures
+// it, and the next pass splits with every width known.
+//
+// Otherwise the active tab's width is set aside first, so it can never be the
+// one that falls out, and the other tabs are taken in order while they fit
+// beside it and More. The first that does not fit ends the run: a later,
+// narrower tab is NOT pulled forward, so the row always reads as the strip's
+// own order with the active tab standing in for what it displaced.
+fn _tabsMoreSplit(items: array, widths: array, avail: number, moreW: number, gap: number, activeId: string) -> object {
+  if avail <= 0 { return { shown: items, hidden: [] } }
+  let total = 0
+  let known = true
+  for item, i in items {
+    let w = _tabsWidthOf(widths, item.id)
+    if w < 0 { known = false }
+    total = total + max(w, 0) + (i > 0 ? gap : 0)
+  }
+  if known == false || total <= avail { return { shown: items, hidden: [] } }
+
+  let budget = avail - moreW - gap
+  let hasActive = _tabsHasId(items, activeId)
+  let used = hasActive ? _tabsWidthOf(widths, activeId) : 0
+  let count = hasActive ? 1 : 0
+  let open = true
+  let keep = []
+  for item in items {
+    if item.id != activeId && open {
+      let w = _tabsWidthOf(widths, item.id)
+      let need = count > 0 ? w + gap : w
+      if used + need <= budget {
+        used = used + need
+        count = count + 1
+        push(keep, item.id)
+      } else {
+        open = false
+      }
+    }
+  }
+  let shown = items |> filter(t => t.id == activeId || (keep |> some(k => k == t.id)))
+  let hidden = items |> filter(t => t.id != activeId && !(keep |> some(k => k == t.id)))
+  return { shown: shown, hidden: hidden }
 }
 
 // The strip's CELLS — one grid column each.
@@ -140,14 +241,38 @@ fn _tabCells(items: array) -> array {
 // renders exactly as before.
 component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", overflow: string = "wrap",
                countTone: string = "state", size: string = "md", labelScale: string = "",
-               ariaLabel: text = "") {
+               ariaLabel: text = "", moreLabel: text = "More") {
   @state {
     // Which tab currently holds DOM focus. Empty until the user actually moves
     // focus into the strip — otherwise `focus:` would steal focus on mount.
     focusedId: ''
+
+    // overflow: 'more' only. The strip's content width, the More button's
+    // width (0 until it has been drawn once), each tab's width as last laid
+    // out ([{ id, w }]), whether the menu is open, and which menu row holds
+    // focus ('' while closed, so reopening is a false→true `focus:` again).
+    stripW: 0
+    moreW: 0
+    tabWidths: []
+    menuOpen: false
+    menuFocusId: ''
   }
 
   @computed {
+    isMore: overflow == 'more'
+    // Which tabs stand in the row and which are under More. Off the 'more'
+    // path every tab is "shown" and nothing below reads these.
+    // 80px stands in for More until it has been drawn: "More" plus its
+    // chevron at the default padding is 78-84px in the system faces.
+    moreSplit: isMore ? _tabsMoreSplit(tabs, tabWidths, stripW, moreW > 0 ? moreW : 80, 4, activeTab) : null
+    shownTabs: isMore ? moreSplit.shown : tabs
+    hiddenTabs: isMore ? moreSplit.hidden : []
+    hasHidden: hiddenTabs.length > 0
+    menuShown: menuOpen && hasHidden
+    // The arrow keys walk the tabs a user can SEE: under 'more', the row.
+    navTabs: shownTabs
+    moreName: t("{moreLabel} tabs")
+
     // One column per CELL, not per tab — a grouped run occupies a single
     // column. With no `group` anywhere, cells.length == tabs.length and every
     // template below is byte-for-byte what it always was.
@@ -203,9 +328,11 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
     // Roving tabindex: exactly ONE tab is in the page tab order, so Tab moves
     // past the whole strip to the panel instead of stepping through every tab.
     // That stop is the focused tab once the user has arrowed into the strip,
-    // and the selected one otherwise.
-    tabStopId: focusedId != '' ? focusedId : activeTab
-    tabCount:  tabs.length
+    // and the selected one otherwise. Under 'more' a focused tab that has
+    // since moved into the menu is no stop, so the row falls back to the
+    // selected tab rather than leaving no stop at all.
+    tabStopId: (focusedId != '' && (isMore == false || _tabsHasId(shownTabs, focusedId))) ? focusedId : activeTab
+    tabCount:  navTabs.length
 
     // The `tabAdornment` branch, expressed as two complementary lists rather
     // than two `visibility:` arms. `visibility:` emits `display: none`, it does
@@ -243,13 +370,13 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
         // from it: two arrow presses in quick succession would both see the
         // pre-first-press computed and the second press would go nowhere.
         let currentId = focusedId != '' ? focusedId : activeTab
-        let from = _tabIndexOfId(tabs, currentId)
-        focusedId = tabs[_tabWrap(from, delta, tabCount)].id
+        let from = _tabIndexOfId(navTabs, currentId)
+        focusedId = navTabs[_tabWrap(from, delta, tabCount)].id
       }
     }
     focusEdge(last) {
       if tabCount > 0 {
-        focusedId = last ? tabs[tabCount - 1].id : tabs[0].id
+        focusedId = last ? navTabs[tabCount - 1].id : navTabs[0].id
       }
     }
     // Picking a tab makes it the tab stop again, so a later Tab-away/Tab-back
@@ -258,120 +385,252 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
       focusedId = id
       emit("change", id)
     }
-  }
 
-  block {
-    // role=tablist pairs with role=tab on each item, so assistive tech
-    // announces "tab 2 of 5" instead of reading five unrelated buttons.
-    role: "tablist"
-    aria-label: ariaLabel != "" ? ariaLabel : null
-    // Keydown is bound on the STRIP, not each tab — the event bubbles from
-    // whichever tab has focus, so one handler covers them all. `match event.key`
-    // also makes the compiler preventDefault the matched keys, which stops
-    // ArrowLeft/Right and Home/End from scrolling the page underneath.
-    on key-down(event): match event.key {
-      "ArrowRight" -> moveFocus(1),
-      "ArrowLeft"  -> moveFocus(-1),
-      "Home"       -> focusEdge(false),
-      "End"        -> focusEdge(true),
-      _ -> {}
-    }
-    layout: grid, columns: gridColumns, gap: 4px, align: center
-    overflow: scrollMode
-    min-height: stripMinHeight
-    // The strip scrolls, and it does NOT draw a bar to do it.
-    //
-    // The active tab is marked with a 2px bottom border, and a phone draws its
-    // overlay scrollbar inside this box — directly on top of that border. So on
-    // a handset the one cue telling the reader which tab they are on was
-    // covered by a bar they had no way to dismiss. Reported against Vector's
-    // /my-profile credentials strip.
-    //
-    // Unconditional rather than gated on `overflow == 'scroll'`: the property
-    // is inert on a box that does not scroll, and a conditional here would have
-    // to be an expression, which `scrollbar:` deliberately does not take (part
-    // of its output is a ::-webkit-scrollbar rule — see ai-reference §styles).
-    //
-    // The strip stays fully scrollable by wheel, touch and keyboard, and the
-    // tablist's own ArrowLeft/ArrowRight handling above is unaffected — which
-    // is what keeps hiding the bar a cosmetic change rather than a trap.
-    scrollbar: none
-    background: stripBg
-    border: stripBorder
-    border-bottom: stripBorderBot
-    border-radius: stripRadius
-    padding: stripPad
-
-    // No `tabAdornment` slot — EXACTLY what this component rendered before the
-    // slot existed. TabsItem is the grid cell, one per column, and nothing
-    // stands between it and the tablist that did not stand there before.
-    // `tabs-adornment.test.ts` compares this against a frozen copy of the
-    // pre-slot component and fails on any difference.
-    each unadornedTabs as tab (tab.id) {
-      TabsItem(
-        tab: tab
-        active: tab.id == activeTab
-        variant: variant
-        tabStop: tab.id == tabStopId
-        focused: tab.id == focusedId
-        countTone: countTone
-        size: size
-        labelScale: labelScale
-        labelNoWrap: noWrapLabels
-      ) {
-        on change(id): pickTab(id)
+    // ── overflow: 'more' ──
+    setStripW(w) { stripW = w }
+    // A tab inside a hidden cell reports 0: keep the width it last had, which
+    // is what decides whether it can come back.
+    measureTab(id, w) {
+      if w > 0 && _tabsWidthOf(tabWidths, id) != w {
+        let next = tabWidths |> filter(m => m.id != id)
+        push(next, { id: id, w: w })
+        tabWidths = next
       }
     }
+    setMoreW(w) {
+      if w > 0 { moreW = w }
+    }
+    // Opening moves focus into the menu (the ARIA menu button pattern):
+    // its first row, or its last when opened with ↑.
+    openMenu(first) {
+      let n = hiddenTabs.length
+      if n > 0 {
+        menuOpen = true
+        menuFocusId = first ? hiddenTabs[0].id : hiddenTabs[n - 1].id
+      }
+    }
+    closeMenu() {
+      menuOpen = false
+      menuFocusId = ''
+    }
+    toggleMenu() {
+      if menuOpen { closeMenu() } else { openMenu(true) }
+    }
+    moveMenu(key) {
+      let n = hiddenTabs.length
+      if n > 0 {
+        let from = _tabIndexOfId(hiddenTabs, menuFocusId)
+        let to = key == 'Home' ? 0 : (key == 'End' ? n - 1 : _tabWrap(from, key == 'ArrowDown' ? 1 : -1, n))
+        menuFocusId = hiddenTabs[to].id
+      }
+    }
+    // A pick from the menu: the tab becomes active (the caller's handler),
+    // which brings it into the row, and focus goes to it there. `focus:` runs
+    // after the frame's writes, so the tab is shown by then.
+    pickFromMenu(id) {
+      closeMenu()
+      focusedId = id
+      emit("change", id)
+    }
+    // Keys on More and its menu. Enter and Space are the button's own click
+    // (toggle) and a row's own click (pick), so only these are handled here.
+    onMoreKey(event) {
+      let k = event.key
+      if k == 'Escape' {
+        if menuOpen {
+          event.stopPropagation()
+          closeMenu()
+          menuFocusTrigger(event)
+        }
+        return
+      }
+      if k == 'ArrowDown' || k == 'ArrowUp' {
+        event.preventDefault()
+        if menuOpen { moveMenu(k) } else { openMenu(k == 'ArrowDown') }
+        return
+      }
+      if (k == 'Home' || k == 'End') && menuOpen {
+        event.preventDefault()
+        moveMenu(k)
+      }
+    }
+    // Tab past the open menu closes it (the backdrop only hears the mouse).
+    onMoreFocusOut(event) {
+      if menuOpen && menuFocusLeft(event) { closeMenu() }
+    }
+  }
 
-    // Adorned — one wrapper cell per tab, so the strip still has exactly one
-    // grid item per column. Emitting the adornment as a SIBLING of TabsItem
-    // would put 2N children into the N-column template and wrap them onto
-    // implicit rows.
-    //
-    // role=presentation keeps the wrapper out of the accessibility tree, so
-    // the tab buttons remain the tablist's semantic children even though this
-    // arm nests them one element deeper than the un-adorned arm.
-    each cellList as cell (cell.key) {
+  // Two shapes, one per arm: 'more' needs a row of tabs AND a More button
+  // beside it, and the button cannot sit inside role=tablist (a tablist owns
+  // tabs only). Every other overflow is the strip it always was, in the `_`
+  // arm, unchanged: `tabs-adornment.test.ts` still holds it to the frozen
+  // copy. A match arm mounts once, so a strip that never says 'more' never
+  // builds the More arm at all.
+  match isMore {
+    true -> {
+      // The strip. Its content width is what the row has to fit in, so it
+      // fills its container (`width: 100%`) and may shrink in a flex row
+      // (`min-width: 0`) instead of growing to its tabs.
       block {
-        role: 'presentation'
-        layout: horizontal, align: center, gap: 6px
+        data-tabs-overflow: 'more'
+        layout: horizontal, gap: 4px, align: center
+        width: 100%
+        min-width: 0
+        background: stripBg
+        border: stripBorder
+        border-bottom: stripBorderBot
+        border-radius: stripRadius
+        padding: stripPad
+        on resize(r): setStripW(r.width)
 
-        // The enclosure. Drawn on the CELL, so it spans the whole run and no
-        // grid gap cuts through it — the reason grouping had to land here
-        // rather than in a consumer: an app cannot style a cell it does not
-        // emit, and two half-enclosures either side of the tablist's 4px gap
-        // leave a transparent slit down the middle of the tint.
-        //
-        // A run of one paints nothing at all. `data-tab-group` is bound to null
-        // there, and a binding REMOVES an attribute when its value is null
-        // (ai-reference §31b), so a lone cell carries no marker and no styling
-        // — which is what keeps an adorned-but-ungrouped strip looking exactly
-        // as it did before this existed.
-        //
-        // Tokens, not literals: `semantic.interactive-bg` and
-        // `borders.interactive` both exist in the compiler's own visual-system
-        // defaults, so this renders in every app and adapts per theme. A NEW
-        // token would have been the risk here — an unresolved one emits
-        // nothing, with no error and no warning.
-        data-tab-group: cell.grouped ? 'true' : null
-        background:     cell.grouped ? groupBg : 'transparent'
-        // `none`, not a transparent 1px: an ungrouped cell must not gain a
-        // border box at all. A 1px transparent border would widen every tab in
-        // every adorned strip by 2px — a silent layout change shipped to every
-        // app on the registry for no visual gain.
-        border:         cell.grouped ? borders.interactive : 'none'
-        // Open at the bottom, so the enclosure reads as a tray opening out of
-        // the strip rather than a closed box floating on it. A literal, not a
-        // ternary: a REACTIVE border shorthand clobbers the longhand written
-        // below it, and this has to survive that.
-        border-bottom:  'none'
-        border-radius:  cell.grouped ? '8px 8px 0 0' : 0px
-        padding-x:      cell.grouped ? 4px : 0px
-        // Sit the enclosure's open bottom edge ON the strip's own rule, so it
-        // reads as a tray opening out of the strip rather than a floating box.
-        margin-bottom:  cell.grouped ? -1px : 0px
+        // The row: the tablist. Every tab keeps its cell, hidden or not, so a
+        // tab moving in or out of the menu is a display change, never a
+        // remount (its `focus:` and hover state survive), and each cell
+        // reports its own width as it is laid out.
+        block {
+          role: "tablist"
+          aria-label: ariaLabel != "" ? ariaLabel : null
+          on key-down(event): match event.key {
+            "ArrowRight" -> moveFocus(1),
+            "ArrowLeft"  -> moveFocus(-1),
+            "Home"       -> focusEdge(false),
+            "End"        -> focusEdge(true),
+            _ -> {}
+          }
+          layout: horizontal, gap: 4px, align: center
+          min-width: 0
+          each tabs as tab (tab.id) {
+            block {
+              role: 'presentation'
+              visibility: _tabsHasId(shownTabs, tab.id)
+              layout: horizontal
+              on resize(r): measureTab(tab.id, r.width)
+              TabsItem(
+                tab: tab
+                active: tab.id == activeTab
+                variant: variant
+                tabStop: tab.id == tabStopId
+                focused: tab.id == focusedId
+                countTone: countTone
+                size: size
+                labelScale: labelScale
+                // A row of content-sized tabs, as in PackedTabs: no column to
+                // fill, and a label that broke would make the strip taller.
+                labelNoWrap: true
+                fillColumn: false
+              ) {
+                on change(id): pickTab(id)
+              }
+            }
+          }
+        }
 
-        each cell.tabs as tab (tab.id) {
+        // More: a menu button, its menu and the outside-click backdrop, in
+        // Popover's shape (anchored-menu.js for Escape and Tab-away). Drawn
+        // only while a tab is hidden.
+        block {
+          visibility: hasHidden
+          layout: horizontal, align: center
+          on key-down(event): onMoreKey(event)
+          on focus-out(event): onMoreFocusOut(event)
+
+          block {
+            data-menu-trigger: 'true'
+            layout: horizontal
+            on resize(r): setMoreW(r.width)
+            TabsMoreButton(label: moreLabel, name: moreName, open: menuShown, variant: variant, size: size, labelScale: labelScale) {
+              on toggle: toggleMenu()
+            }
+          }
+
+          // `bottom-end`: the menu's right edge on More's, so it opens into
+          // the page rather than past the strip's end.
+          block {
+            visibility: menuShown
+            anchor: 'bottom-end'
+            role: 'menu'
+            aria-label: moreName
+            data-tabs-more-menu: 'true'
+            min-width: 200px
+            max-width: 90vw
+            padding: 4px
+            background: semantic.surface
+            border: borders.default
+            border-radius: 10px
+            shadow: elevation.floating
+            z-index: 200
+            layout: vertical, gap: 1px
+            each hiddenTabs as tab (tab.id) {
+              TabsMenuRow(tab: tab, focused: tab.id == menuFocusId, countTone: countTone) {
+                on pick(id): pickFromMenu(id)
+              }
+            }
+          }
+
+          block {
+            visibility: menuShown
+            position: 'fixed'
+            top: 0px
+            left: 0px
+            right: 0px
+            bottom: 0px
+            z-index: 190
+            tabindex: "-1"
+            cursor: 'default'
+            on click: closeMenu()
+          }
+        }
+      }
+    }
+    _ -> {
+      block {
+        // role=tablist pairs with role=tab on each item, so assistive tech
+        // announces "tab 2 of 5" instead of reading five unrelated buttons.
+        role: "tablist"
+        aria-label: ariaLabel != "" ? ariaLabel : null
+        // Keydown is bound on the STRIP, not each tab — the event bubbles from
+        // whichever tab has focus, so one handler covers them all. `match event.key`
+        // also makes the compiler preventDefault the matched keys, which stops
+        // ArrowLeft/Right and Home/End from scrolling the page underneath.
+        on key-down(event): match event.key {
+          "ArrowRight" -> moveFocus(1),
+          "ArrowLeft"  -> moveFocus(-1),
+          "Home"       -> focusEdge(false),
+          "End"        -> focusEdge(true),
+          _ -> {}
+        }
+        layout: grid, columns: gridColumns, gap: 4px, align: center
+        overflow: scrollMode
+        min-height: stripMinHeight
+        // The strip scrolls, and it does NOT draw a bar to do it.
+        //
+        // The active tab is marked with a 2px bottom border, and a phone draws its
+        // overlay scrollbar inside this box — directly on top of that border. So on
+        // a handset the one cue telling the reader which tab they are on was
+        // covered by a bar they had no way to dismiss. Reported against Vector's
+        // /my-profile credentials strip.
+        //
+        // Unconditional rather than gated on `overflow == 'scroll'`: the property
+        // is inert on a box that does not scroll, and a conditional here would have
+        // to be an expression, which `scrollbar:` deliberately does not take (part
+        // of its output is a ::-webkit-scrollbar rule — see ai-reference §styles).
+        //
+        // The strip stays fully scrollable by wheel, touch and keyboard, and the
+        // tablist's own ArrowLeft/ArrowRight handling above is unaffected — which
+        // is what keeps hiding the bar a cosmetic change rather than a trap.
+        scrollbar: none
+        background: stripBg
+        border: stripBorder
+        border-bottom: stripBorderBot
+        border-radius: stripRadius
+        padding: stripPad
+
+        // No `tabAdornment` slot — EXACTLY what this component rendered before the
+        // slot existed. TabsItem is the grid cell, one per column, and nothing
+        // stands between it and the tablist that did not stand there before.
+        // `tabs-adornment.test.ts` compares this against a frozen copy of the
+        // pre-slot component and fails on any difference.
+        each unadornedTabs as tab (tab.id) {
           TabsItem(
             tab: tab
             active: tab.id == activeTab
@@ -382,28 +641,94 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
             size: size
             labelScale: labelScale
             labelNoWrap: noWrapLabels
-            // A GROUPED cell is a flex row, not a grid column, so the tabs in
-            // it must not claim `width: 100%`. Two flex children each demanding
-            // the whole wrapper get shrunk below their own content, and the
-            // longer label breaks onto a second line with free space beside it
-            // — measured on cf's drilled-into checklist item: the drill tab sat
-            // at 178x71 inside a 1094px track holding 987px of tabs, and its
-            // parent was padded out to match. `fillColumn: false` is the prop
-            // PackedTabs already uses for exactly this, for exactly this reason.
-            //
-            // An UNGROUPED cell keeps the default: it holds one tab beside its
-            // adornment, and callers place that adornment against a tab that
-            // fills the column.
-            fillColumn: !cell.grouped
-            // On the interactive tint in an underline strip, so the active
-            // label reads interactive-text (spec#244).
-            grouped: cell.grouped
           ) {
             on change(id): pickTab(id)
           }
-          // Invoked once per tab, with that tab — a caller can render for one
-          // tab only: `slot("tabAdornment") { |tab| … }`.
-          @slot("tabAdornment", tab)
+        }
+
+        // Adorned — one wrapper cell per tab, so the strip still has exactly one
+        // grid item per column. Emitting the adornment as a SIBLING of TabsItem
+        // would put 2N children into the N-column template and wrap them onto
+        // implicit rows.
+        //
+        // role=presentation keeps the wrapper out of the accessibility tree, so
+        // the tab buttons remain the tablist's semantic children even though this
+        // arm nests them one element deeper than the un-adorned arm.
+        each cellList as cell (cell.key) {
+          block {
+            role: 'presentation'
+            layout: horizontal, align: center, gap: 6px
+
+            // The enclosure. Drawn on the CELL, so it spans the whole run and no
+            // grid gap cuts through it — the reason grouping had to land here
+            // rather than in a consumer: an app cannot style a cell it does not
+            // emit, and two half-enclosures either side of the tablist's 4px gap
+            // leave a transparent slit down the middle of the tint.
+            //
+            // A run of one paints nothing at all. `data-tab-group` is bound to null
+            // there, and a binding REMOVES an attribute when its value is null
+            // (ai-reference §31b), so a lone cell carries no marker and no styling
+            // — which is what keeps an adorned-but-ungrouped strip looking exactly
+            // as it did before this existed.
+            //
+            // Tokens, not literals: `semantic.interactive-bg` and
+            // `borders.interactive` both exist in the compiler's own visual-system
+            // defaults, so this renders in every app and adapts per theme. A NEW
+            // token would have been the risk here — an unresolved one emits
+            // nothing, with no error and no warning.
+            data-tab-group: cell.grouped ? 'true' : null
+            background:     cell.grouped ? groupBg : 'transparent'
+            // `none`, not a transparent 1px: an ungrouped cell must not gain a
+            // border box at all. A 1px transparent border would widen every tab in
+            // every adorned strip by 2px — a silent layout change shipped to every
+            // app on the registry for no visual gain.
+            border:         cell.grouped ? borders.interactive : 'none'
+            // Open at the bottom, so the enclosure reads as a tray opening out of
+            // the strip rather than a closed box floating on it. A literal, not a
+            // ternary: a REACTIVE border shorthand clobbers the longhand written
+            // below it, and this has to survive that.
+            border-bottom:  'none'
+            border-radius:  cell.grouped ? '8px 8px 0 0' : 0px
+            padding-x:      cell.grouped ? 4px : 0px
+            // Sit the enclosure's open bottom edge ON the strip's own rule, so it
+            // reads as a tray opening out of the strip rather than a floating box.
+            margin-bottom:  cell.grouped ? -1px : 0px
+
+            each cell.tabs as tab (tab.id) {
+              TabsItem(
+                tab: tab
+                active: tab.id == activeTab
+                variant: variant
+                tabStop: tab.id == tabStopId
+                focused: tab.id == focusedId
+                countTone: countTone
+                size: size
+                labelScale: labelScale
+                labelNoWrap: noWrapLabels
+                // A GROUPED cell is a flex row, not a grid column, so the tabs in
+                // it must not claim `width: 100%`. Two flex children each demanding
+                // the whole wrapper get shrunk below their own content, and the
+                // longer label breaks onto a second line with free space beside it
+                // — measured on cf's drilled-into checklist item: the drill tab sat
+                // at 178x71 inside a 1094px track holding 987px of tabs, and its
+                // parent was padded out to match. `fillColumn: false` is the prop
+                // PackedTabs already uses for exactly this, for exactly this reason.
+                //
+                // An UNGROUPED cell keeps the default: it holds one tab beside its
+                // adornment, and callers place that adornment against a tab that
+                // fills the column.
+                fillColumn: !cell.grouped
+                // On the interactive tint in an underline strip, so the active
+                // label reads interactive-text (spec#244).
+                grouped: cell.grouped
+              ) {
+                on change(id): pickTab(id)
+              }
+              // Invoked once per tab, with that tab — a caller can render for one
+              // tab only: `slot("tabAdornment") { |tab| … }`.
+              @slot("tabAdornment", tab)
+            }
+          }
         }
       }
     }
@@ -748,6 +1073,112 @@ component TabsItem(tab: object, active: boolean = false, variant: string = "pill
     // comes from the `style:` type token — so `line-height: 18px` here was a
     // parse error, which made resolveSpecComponents drop this whole file and
     // silently omit Tabs from every consumer's bundle.
+    block {
+      visibility: tab.count != null
+      layout: horizontal, align: center, justify: center
+      padding-x: 6px
+      height: 18px
+      border-radius: '9px'
+      background: countBg
+      text(countText) {
+        style: type.label-xs-strong
+        color: countFg
+      }
+    }
+  }
+}
+
+// More, the button at the end of a `Tabs(overflow: 'more')` row. Drawn with
+// TabsItem's padding, edges and type for the same variant and size, so the
+// strip is exactly as tall with it as without it, and it reads as one more
+// tab rather than a toolbar button. Never active: the active tab always stands
+// in the row. `open` gives it the hover tint while its menu is open.
+//
+// A menu button: aria-haspopup="menu" and aria-expanded. `name` is its
+// accessible name ("More tabs"); the visible word is `label`.
+component TabsMoreButton(label: text = "More", name: text = "", open: boolean = false,
+                         variant: string = "pill", size: string = "md", labelScale: string = "") {
+  @computed {
+    // TabsItem's own formulas, so the two stay the same height.
+    padY:       variant == 'segmented' ? (size == 'sm' ? 1px : 6px) : (size == 'sm' ? (variant == 'pill' ? 4px : 5px) : (variant == 'pill' ? 9px : 10px))
+    padX:       variant == 'segmented' ? 12px : (size == 'sm' ? (variant == 'pill' ? 10px : 12px) : (variant == 'pill' ? 12px : 16px))
+    itemRadius: variant == 'pill' ? 8px : (variant == 'segmented' ? 7px : 0px)
+    // An underline tab's 2px indicator line, kept transparent.
+    itemBorderBot: variant == 'underline' ? '2px solid transparent' : '1px solid transparent'
+    // Open: the hover tint, rounded at the top on an underline strip so it
+    // reads as a tab lifted off the line.
+    openRadius: variant == 'underline' ? '6px 6px 0 0' : itemRadius
+    bg:         open ? semantic.surface-hover : 'transparent'
+    fg:         open ? semantic.text-primary : semantic.text-secondary
+    labelFontSize: labelScale
+    ariaName:   name != '' ? name : null
+  }
+
+  button {
+    aria-haspopup: 'menu'
+    aria-expanded: open
+    aria-label: ariaName
+    data-tabs-more: 'true'
+    layout: horizontal, gap: 6px, align: center, justify: center
+    cursor: 'pointer'
+    padding-y: padY
+    padding-x: padX
+    border-radius: openRadius
+    background: bg
+    border: '1px solid transparent'
+    border-bottom: itemBorderBot
+    on click: emit("toggle")
+    on hover {
+      background: semantic.surface-hover
+    }
+    text(label) {
+      style: type.body-sm-strong
+      color: fg
+      font-size: labelFontSize
+      white-space: 'nowrap'
+    }
+    Icon(name: 'chevron-down', size: 14, color: semantic.text-tertiary)
+  }
+}
+
+// One row of a More menu: a hidden tab's icon, label and count, as the row
+// would have drawn them. A menuitem, reached by the menu's arrow keys
+// (`focused`), never by Tab (tabindex -1). Emits pick(id).
+component TabsMenuRow(tab: object, focused: boolean = false, countTone: string = "state") {
+  @computed {
+    countText: tab.count != null ? toString(tab.count) : ''
+    // The inactive tab's badge, as TabsItem draws it, or the strip's strong
+    // fill when it asked for one.
+    countBg: countTone == 'strong' ? token.tab-countStrongBg : semantic.surface-hover
+    countFg: countTone == 'strong' ? token.tab-countStrongColor : semantic.text-tertiary
+  }
+
+  button {
+    role: 'menuitem'
+    tabindex: '-1'
+    focus: focused
+    data-tab-id: tab.id
+    width: 100%
+    layout: horizontal, gap: 12px, align: center
+    padding: 7px 10px
+    border: 'none'
+    border-radius: 6px
+    background: 'transparent'
+    cursor: 'pointer'
+    on hover { background: semantic.surface-hover }
+    on click: emit("pick", tab.id)
+
+    block {
+      visibility: tab.icon != null
+      Icon(name: tab.icon, size: 14, color: semantic.text-tertiary)
+    }
+    text(tab.label) {
+      style: type.body-sm
+      color: semantic.text-primary
+      grow: true
+      text-align: start
+      white-space: 'nowrap'
+    }
     block {
       visibility: tab.count != null
       layout: horizontal, align: center, justify: center
