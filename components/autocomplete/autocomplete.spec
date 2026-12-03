@@ -156,6 +156,14 @@ component Autocomplete(
     // pressed Enter on an empty/partial field). Reset on focus / fresh
     // input so a stale highlight can't leak across edits.
     userHighlighted: false
+    // True from a Tab that committed (handleTabAway, either mode) until the
+    // blur that Tab causes. That blur would otherwise commit AGAIN, and by
+    // then `typing` is false, so `inputValue` is the `value` prop the host
+    // has not updated yet: the second commit carried the OLD value ("" for a
+    // new line) and a page that saves on commit blanked what was just typed
+    // (claude-inbox I-7186). Cleared by that blur, and by focus and input, so
+    // a later blur with no Tab still commits.
+    tabCommitted: false
   }
 
   @computed {
@@ -237,6 +245,7 @@ component Autocomplete(
 
   @actions {
     handleFocus() {
+      tabCommitted = false
       if disabled { return }
       if openOnFocus {
         open = true
@@ -255,6 +264,7 @@ component Autocomplete(
     }
     handleInput(v) {
       if disabled { return }
+      tabCommitted = false
       query = v
       typing = true
       // openOnFocus: stay open while the field has focus; v != "" still
@@ -384,11 +394,13 @@ component Autocomplete(
         // resolves to an option, and otherwise reverts — nothing to commit.)
         emit("commit", inputValue)
         closeDropdown()
+        tabCommitted = true
       } else {
         let q = query.trim().toLowerCase()
         let exactHit = safeOptions |> find(o => o.label.toLowerCase() == q)
         if exactHit != null {
           pickOption(exactHit)
+          tabCommitted = true
         } else {
           closeDropdown()
         }
@@ -405,7 +417,13 @@ component Autocomplete(
     // click (mousedown -> blur -> click), so closing here would tear the panel
     // down mid-pick and the click would land on nothing. Dismissal stays with
     // the host's outside-click helper, which is where it already lived.
+    //
+    // Skipped once after a Tab that already committed — see `tabCommitted`.
     handleBlur() {
+      if tabCommitted {
+        tabCommitted = false
+        return
+      }
       emit("commit", inputValue)
     }
   }
