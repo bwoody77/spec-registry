@@ -459,7 +459,23 @@ component Autocomplete(
       // Inline "Clear" pill — only visible when something's selected and
       // the field isn't being edited (and the caller allows it, `clearable`).
       // Tapping it clears the selection.
-      block {
+      //
+      // A `button`, not a `block` (bwoody77/cf#209): as a div it painted as a
+      // pill but was not a control, so keyboard users could not rely on
+      // reaching it and it announced as a group, not as a button named
+      // "Clear". Native, it is in the tab order, keeps the user agent's focus
+      // ring, and Enter / Space activate it (the compiler writes
+      // type="button", so it never submits a host's form). Every style the
+      // pill sets is explicit, so the compiler's button reset changes nothing
+      // a person sees.
+      //
+      // Enter and Space stop HERE. The row above handles key-down for the
+      // input, and its Enter arm is selectHighlighted(), which emits `commit`
+      // (or picks the highlighted option): without the stop, Enter on Clear
+      // said "commit the old value" and then "change to ''" in one keystroke.
+      // A bare `match` with no preventDefault, so the browser still turns the
+      // key into the click below.
+      button {
         visibility: clearable && hasSelection && !disabled
         padding-y: spacing.1
         padding-x: spacing.2
@@ -467,6 +483,11 @@ component Autocomplete(
         background: token.select-bg
         border: borders.default
         cursor: "pointer"
+        on key-down(event): match event.key {
+          "Enter" -> event.stopPropagation(),
+          " "     -> event.stopPropagation(),
+          _ -> {}
+        }
         on click: clearSelection()
         on hover { background: semantic.surface-raised }
         text("Clear") { style: type.label-sm-strong, color: semantic.text-secondary }
