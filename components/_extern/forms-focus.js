@@ -84,11 +84,20 @@ function resolveFieldWrapper(fieldName, requireVisible = false) {
 // deliberately the same as Vector's reconciliation-scroll.js, which treats
 // hidden as not-yet-available for the same reason. A caller whose field is
 // genuinely absent (filtered out, never rendered) simply gets nothing after
-// ~1s, which is what it used to get immediately.
+// ~5s, which is what it used to get immediately.
+//
+// The window is measured in elapsed TIME, not in tries (spec#314). It was 20
+// tries 50ms apart, about 1s, and that missed a real arrival: in Vector, an
+// in-app jump to /settings?field=prefixFlight as the FIRST load of the
+// settings chunk mounted the field after the second had run out, leaving the
+// cursor on <body> (I-7484), while a cold page load and a warm arrival both
+// made it inside 1.5-2.5s. A chunk fetch is the slow part, and a count of tries
+// says nothing about how long that takes; a deadline does. 5s covers a slow
+// chunk with room to spare and still bounds what a typo costs.
 const READY_RETRY_MS = 50;
-const READY_MAX_TRIES = 20; // ~1s
+const READY_WINDOW_MS = 5000;
 function whenFieldReady(fieldName, act) {
-    let tries = 0;
+    const deadline = Date.now() + READY_WINDOW_MS;
     const tick = () => {
         const wrap = resolveFieldWrapper(fieldName, true);
         if (wrap) {
@@ -109,8 +118,8 @@ function whenFieldReady(fieldName, act) {
         // refactors the markup.
         //
         // So the only safe reading of "not there yet" is: not there yet. The cost
-        // of a genuine typo is now one second of 50ms timers and nothing else.
-        if (tries++ < READY_MAX_TRIES) {
+        // of a genuine typo is now five seconds of 50ms timers and nothing else.
+        if (Date.now() < deadline) {
             setTimeout(tick, READY_RETRY_MS);
         }
     };
