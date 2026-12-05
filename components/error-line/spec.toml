@@ -1,0 +1,13 @@
+[package]
+name = "error-line"
+version = "0.1.0"
+category = "components"
+description = "ErrorLine: a destructive message line that is its own role=alert live region, takes no room while empty, and says the same failure twice; and ErrorBox: the same line painted as Alert's destructive box with an optional title"
+license = "MIT"
+
+[compatibility]
+spec = ">=0.1.0"
+
+[source]
+origin = "@spec/components"
+file = "error-line.spec"
