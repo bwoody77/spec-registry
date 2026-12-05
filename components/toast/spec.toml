@@ -1,8 +1,8 @@
 [package]
 name = "toast"
-version = "0.3.2"
+version = "0.4.0"
 category = "components"
-description = "Temporary notification popup that auto-dismisses after a timeout"
+description = "Temporary notification popup that auto-dismisses after a timeout, and ToastHost: a fixed stack of toasts with detail, action, anchor and live-region announcers"
 license = "MIT"
 
 [compatibility]

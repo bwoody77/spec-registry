@@ -1,4 +1,8 @@
 {
+  "Dismiss": {
+    "value": "Descartar",
+    "draft": true
+  },
   "Dismiss notification": {
     "value": "Descartar notificación",
     "draft": true
