@@ -1,0 +1,13 @@
+[package]
+name = "email-field"
+version = "0.1.0"
+category = "components"
+description = "EmailField: a FormField and TextInput for an email address that trims a pasted address on blur, raises the email keyboard and says when what is left is not an address; and its fns emailTrim, isValidEmail, emailFieldError, emailEditError and emailNotAnAddress for a page's Save check"
+license = "MIT"
+
+[compatibility]
+spec = ">=0.1.0"
+
+[source]
+origin = "@spec/components"
+file = "email-field.spec"

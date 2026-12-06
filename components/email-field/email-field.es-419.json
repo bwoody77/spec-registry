@@ -1,0 +1,18 @@
+{
+  "Email": {
+    "value": "Correo electrónico",
+    "draft": true
+  },
+  "Enter a full email address, like name@example.com.": {
+    "value": "Escriba una dirección de correo completa, como nombre@ejemplo.com.",
+    "draft": true
+  },
+  "name@example.com": {
+    "value": "nombre@ejemplo.com",
+    "draft": true
+  },
+  "“{v}” isn't a valid email address.": {
+    "value": "“{v}” no es una dirección de correo válida.",
+    "draft": true
+  }
+}
