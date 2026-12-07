@@ -1,0 +1,13 @@
+[package]
+name = "money"
+version = "0.1.0"
+category = "components"
+description = "The one on-screen money formatter: fns moneyFormat, moneySymbol and moneyDecimals print integer minor units at each currency's ISO 4217 decimals (¥85,000, KWD 1,234.567, $304.00)"
+license = "MIT"
+
+[compatibility]
+spec = ">=0.1.0"
+
+[source]
+origin = "@spec/components"
+file = "money.spec"
