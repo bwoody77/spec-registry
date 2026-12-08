@@ -2,5 +2,9 @@
   "Primary": {
     "value": "Principal",
     "draft": true
+  },
+  "{tab.label}, new items": {
+    "value": "{tab.label}, con novedades",
+    "draft": true
   }
 }

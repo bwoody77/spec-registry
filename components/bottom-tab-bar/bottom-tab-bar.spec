@@ -15,7 +15,20 @@ component BottomTabBar(
   //
   // An id not present in `tabs` is a no-op, so a caller may pass one
   // unconditionally for a bar that only sometimes contains that tab.
-  raisedTabId: string = ""
+  raisedTabId: string = "",
+  // Ids of the tabs that show a small attention dot on the top-right corner
+  // of their icon: something behind that tab wants a look (Vector I-8094: a
+  // count on a row inside "More"). `[]` (the default) is every bar that
+  // shipped before this prop existed. An id not in `tabs` is a no-op.
+  //
+  // Flat tabs only. The raised disc ignores it (no dot, no change to its
+  // name): the disc is the bar's primary action, not a place that collects
+  // news, and a dot inside a 56px circle would have to dodge the clip of its
+  // rounded corner.
+  //
+  // A dotted tab's accessible name says so ("Schedule, new items"), since
+  // the dot itself is drawn, not read.
+  dotTabIds: array = []
 ) {
   @actions {
     selectTab(tabId) {
@@ -93,7 +106,11 @@ component BottomTabBar(
         // it out of the accessible name and leaves an icon-only button with no
         // name at all. Naming the button directly covers that arm; when the
         // caption IS visible this repeats it verbatim, which is harmless.
-        aria-label: tab.label
+        //
+        // A tab drawing the attention dot (`dotTabIds`) says so in its name;
+        // the test is the dot's own visibility test below, so the two cannot
+        // disagree.
+        aria-label: (dotTabIds |> includes(tab.id)) && !(raisedTabId != "" && raisedTabId == tab.id) ? t("{tab.label}, new items") : tab.label
         on click: selectTab(tab.id)
         on hover {
           background: semantic.surface-raised
@@ -138,10 +155,35 @@ component BottomTabBar(
         }
 
         // Flat: every other tab, and every tab on a bar that passes no
-        // raisedTabId. Byte-identical to what this component rendered before.
+        // raisedTabId. Byte-identical to what this component rendered before,
+        // apart from the dot's hidden box and the `relative` that anchors it.
+        //
+        // `position: relative` with no offsets moves nothing; it makes this
+        // wrapper, which is the icon's own size, the dot's containing block,
+        // so the dot lands on the ICON's corner rather than the tab's. iOS
+        // places an absolute child against its direct parent, so the same
+        // nesting puts it on the same corner there.
         block {
           visibility: !(raisedTabId != "" && raisedTabId == tab.id)
+          position: "relative"
           Icon(name: tab.icon, size: "22px", color: activeTab == tab.id ? semantic.accent : semantic.text-tertiary)
+
+          // Attention dot (`dotTabIds`): 8px, the interactive blue, centred
+          // just inside the icon's top-right corner. Platform tokens only.
+          //
+          // iOS: the emitter reads a negative edge as 0 (parsePxStr takes no
+          // sign), so there the dot sits 2-3px further in, flush with the
+          // icon's corner. Same corner, same size; nothing is dropped.
+          block {
+            visibility: dotTabIds |> includes(tab.id)
+            position: "absolute"
+            top: -2px
+            right: -3px
+            width: 8px
+            height: 8px
+            border-radius: 999px
+            background: semantic.interactive
+          }
         }
 
         // Label
