@@ -1,8 +1,8 @@
 [package]
 name = "money"
-version = "0.1.0"
+version = "0.2.0"
 category = "components"
-description = "The one on-screen money formatter: fns moneyFormat, moneySymbol and moneyDecimals print integer minor units at each currency's ISO 4217 decimals (¥85,000, KWD 1,234.567, $304.00)"
+description = "The one on-screen money formatter and money-field scale: fns moneyFormat, moneySymbol and moneyDecimals print integer minor units at each currency's ISO 4217 decimals (¥85,000, KWD 1,234.567, $304.00); moneyParseExact, moneyMinorFromMajor, moneyMajorFixed, moneyMajorPlain and moneyMajor turn typed money into minor units and back"
 license = "MIT"
 
 [compatibility]
