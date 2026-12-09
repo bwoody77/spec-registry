@@ -170,10 +170,6 @@ component BottomTabBar(
 
           // Attention dot (`dotTabIds`): 8px, the interactive blue, centred
           // just inside the icon's top-right corner. Platform tokens only.
-          //
-          // iOS: the emitter reads a negative edge as 0 (parsePxStr takes no
-          // sign), so there the dot sits 2-3px further in, flush with the
-          // icon's corner. Same corner, same size; nothing is dropped.
           block {
             visibility: dotTabIds |> includes(tab.id)
             position: "absolute"
