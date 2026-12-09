@@ -23,10 +23,13 @@
 // the same geometry, chosen by the caller; here it follows the window, so a
 // window resized across 640px switches in place without closing.
 //
-// THE PANEL IS NAMED BY ITS CALLER (Vector I-7226): `ariaLabel`, else `title`,
-// else "Drawer", as Modal does. Every panel used to be announced "Drawer", so a
-// screen-reader user could not tell the approvals drawer from the profile one.
-// Set `ariaLabel` when the title is empty or says less than the drawer holds.
+// THE PANEL IS NAMED BY ITS CALLER (Vector I-7226): `ariaLabel`, else `title`.
+// Every panel used to be announced "Drawer", so a screen-reader user could not
+// tell the approvals drawer from the profile one. There is no generic fallback
+// any more (rule 59, spec#395): "Drawer" names nothing, so a call with neither
+// is a defect, and `scripts/check-spec-accessible-names.mjs` fails it rather
+// than this component papering over it. Set `ariaLabel` when the title is empty
+// or says less than the drawer holds.
 component Drawer(open: boolean = false, title: text = "", width: string = "280px", phoneCard: boolean = false, ariaLabel: text = "") {
   @state {
     showing: false
@@ -40,7 +43,7 @@ component Drawer(open: boolean = false, title: text = "", width: string = "280px
   @computed {
     // The panel's accessible name. Hoisted for the reason below: an inline
     // ternary on a prop is evaluated once at mount and never re-read.
-    label: ariaLabel != "" ? ariaLabel : (title != "" ? title : t("Drawer"))
+    label: ariaLabel != "" ? ariaLabel : title
     full: !sm && !phoneCard
     // Hoisted for the reason modal.spec gives: an inline ternary on a prop is
     // evaluated once at mount and never re-read.
