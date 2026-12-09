@@ -3,6 +3,10 @@
     "value": "No hay filas",
     "draft": true
   },
+  "Row {row}, column {column}": {
+    "value": "Fila {row}, columna {column}",
+    "draft": true
+  },
   "{label} is required": {
     "value": "El campo {label} es obligatorio",
     "draft": true

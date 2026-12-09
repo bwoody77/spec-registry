@@ -135,6 +135,13 @@ fn applyUndoChanges(direction: string, changes: list, editedValues: list, dirtyC
   return { editedValues: ev, dirtyCells: dc }
 }
 
+// ─── Cell field name ────────────────────────────────────────────────────────
+
+// A grid cell's field, named by its 1-based position (rule 59, spec#395).
+fn egCellName(row: number, column: number) -> string {
+  return t("Row {row}, column {column}")
+}
+
 // ─── Compute paste ──────────────────────────────────────────────────────────
 
 fn computePaste(text: string, activeRow: number, activeCol: number, visibleColumns: list, rows: list, rowIdField: string, editedValues: list, dirtyCells: list) -> any {
@@ -696,7 +703,11 @@ component EditableGrid(
                     bottom: 0px
                     z-index: 1
                     background: semantic.surface
+                    // Named by position (rule 59, spec#395): a field in a
+                    // grid cell has no label beside it, and the placeholder
+                    // is a hint, not a name. "Row 2, column 3", 1-based.
                     textInput(editValue) {
+                      aria-label: egCellName(rowIdx + 1, colIdx + 1)
                       placeholder: col._heading
                       border: "none"
                       background: "transparent"
