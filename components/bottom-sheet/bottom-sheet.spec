@@ -27,9 +27,11 @@ component BottomSheet(
   // on a phone; on a tablet or a desktop breakpoint a sheet spanning 1200px
   // reads as a broken dialog. '' keeps the full-bleed behaviour.
   maxWidth: string = "",
-  // The sheet's accessible name. Without one a screen reader announces a
-  // nameless dialog, so a caller passes the same title its desktop dialog
-  // shows; "Dialog" (translated) is the fallback, as in Modal.
+  // The sheet's accessible name: a caller passes the same title its desktop
+  // dialog shows. There is no generic fallback (rule 59, spec#395): "Dialog"
+  // told a screen-reader user nothing, so a call without one is a defect that
+  // `scripts/check-spec-accessible-names.mjs` fails. iOS names its sheet the
+  // same way (specSheetName, runtime-swift).
   ariaLabel: text = ""
 ) {
   @state {
@@ -82,7 +84,7 @@ component BottomSheet(
     // The overlay container is `display:flex; justify-content:center`, so a
     // capped sheet centres itself — no margin trickery needed.
     sheetMaxWidth: maxWidth != "" ? maxWidth : "100%"
-    label: ariaLabel != "" ? ariaLabel : t("Dialog")
+    label: ariaLabel
   }
 
   @actions {
