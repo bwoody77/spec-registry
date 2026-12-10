@@ -11,15 +11,29 @@ component Table(columns: array, rows: array, striped: boolean = false) {
       border-bottom: borders.default
 
       each columns as col {
+        // A column's `width` (a CSS length, "80px") pins its header and body
+        // cells to that width: no grow, and the width is also the floor so a
+        // tight row cannot shrink it. A column with no width keeps the 120px
+        // floor and grows (spec#415). Header and body read the same fields,
+        // so the two rows cannot drift apart.
+        //
+        // The sizing box carries no padding; the inner block does. A Spec
+        // block is content-box on the web, so padding beside the width is
+        // ADDED to it (an 80px column drew 104px), while iOS and Android
+        // draw padding inside the frame. DataGrid keeps the same rule (its
+        // "padding invariant").
         block {
-          padding: spacing.3
-          grow: true
-          min-width: 120px
-          text(col.header) {
-            style: type.label-sm-strong
-            color: semantic.text-secondary
-            text-transform: "uppercase"
-            letter-spacing: "0.05em"
+          grow: col.width == null
+          width: col.width ?? "auto"
+          min-width: col.width ?? "120px"
+          block {
+            padding: spacing.3
+            text(col.header) {
+              style: type.label-sm-strong
+              color: semantic.text-secondary
+              text-transform: "uppercase"
+              letter-spacing: "0.05em"
+            }
           }
         }
       }
@@ -42,14 +56,18 @@ component Table(columns: array, rows: array, striped: boolean = false) {
         on hover { background: semantic.interactive-bg }
 
         each columns as col {
+          // Sized exactly as the header cell above.
           block {
-            padding: spacing.3
-            grow: true
-            min-width: 120px
-            @slot("cell", col, row)
-            text(row[col.key]) {
-              style: type.body-md
-              color: semantic.text-primary
+            grow: col.width == null
+            width: col.width ?? "auto"
+            min-width: col.width ?? "120px"
+            block {
+              padding: spacing.3
+              @slot("cell", col, row)
+              text(row[col.key]) {
+                style: type.body-md
+                color: semantic.text-primary
+              }
             }
           }
         }
