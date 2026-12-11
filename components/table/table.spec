@@ -1,4 +1,10 @@
-component Table(columns: array, rows: array, striped: boolean = false) {
+// emphasisKey names a row field: a row where that field is true draws every
+// cell's text as type.body-md-strong (a "you" row on a leaderboard); a row
+// where it is missing or false keeps type.body-md. It compares to `true`
+// rather than reading truthiness so every target agrees: iOS reads a bare
+// value as a Bool only. header: "caps" draws the header uppercase and
+// letter-spaced; "plain" draws it as written (spec#445).
+component Table(columns: array, rows: array, striped: boolean = false, emphasisKey: string = "", header: string = "caps") {
   block {
     overflow: "auto"
     border: borders.default
@@ -31,8 +37,14 @@ component Table(columns: array, rows: array, striped: boolean = false) {
             text(col.header) {
               style: type.label-sm-strong
               color: semantic.text-secondary
-              text-transform: "uppercase"
-              letter-spacing: "0.05em"
+              text-transform: match header {
+                "plain" -> "none",
+                _ -> "uppercase"
+              }
+              letter-spacing: match header {
+                "plain" -> "normal",
+                _ -> "0.05em"
+              }
             }
           }
         }
@@ -65,7 +77,7 @@ component Table(columns: array, rows: array, striped: boolean = false) {
               padding: spacing.3
               @slot("cell", col, row)
               text(row[col.key]) {
-                style: type.body-md
+                style: row[emphasisKey] == true ? type.body-md-strong : type.body-md
                 color: semantic.text-primary
               }
             }
