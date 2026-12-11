@@ -3,7 +3,7 @@
 // Renders the `button` primitive (compiler emits <button>). Accepts:
 //   label          text label (or aria-label when iconOnly is set)
 //   variant        primary | secondary | ghost | destructive | destructive-outline
-//                  | link | warning
+//                  | outline | link | warning
 //   size           xs | sm | md | lg (sm: a 13px label, Vector #4714)
 //   shape          rect | pill
 //   disabled       disables interaction
@@ -61,6 +61,17 @@
 //   for the confirm step that actually does it ("Cancel this reservation?" →
 //   the button that cancels). Only default tokens are read, so it needs no
 //   palette role an app might not declare.
+//
+// OUTLINE IS THE QUIET ACCENT.
+//   The same shape in the app's tint: the surface fill of a `secondary`,
+//   `borders.interactive` (the pale accent edge) and a label and icon in
+//   `semantic.interactive-text`, the link's color (the bare `interactive` is
+//   under 4.5:1 on white in the default palette), washing to
+//   `semantic.interactive-bg` on hover and press.
+//   It is for a secondary action that should still read as the one to click,
+//   in the accent, without a second filled primary: Approve beside a ghost
+//   Decline on an owner's work order (Vector #7122). Default tokens only, as
+//   above.
 //
 // Color tokens:
 //   The Button reads its colors from the app's `semantic.*` palette
@@ -221,6 +232,7 @@ component Button(
       variant == "ghost"       ? semantic.text-secondary :
       variant == "destructive" ? semantic.on-destructive :
       variant == "destructive-outline" ? semantic.destructive :
+      variant == "outline"     ? semantic.interactive-text :
       variant == "warning"     ? semantic.warning-text :
       variant == "link"        ? semantic.interactive-text :
       semantic.on-interactive
@@ -263,6 +275,7 @@ component Button(
       "ghost" -> semantic.text-secondary,
       "destructive" -> semantic.on-destructive,
       "destructive-outline" -> semantic.destructive,
+      "outline" -> semantic.interactive-text,
       "warning" -> semantic.warning-text,
       "link" -> semantic.interactive-text,
       _ -> semantic.on-interactive
@@ -352,6 +365,7 @@ component Button(
         "ghost" -> semantic.surface-hover,
         "destructive" -> semantic.destructive-hover,
         "destructive-outline" -> semantic.destructive-bg,
+        "outline" -> semantic.interactive-bg,
         "warning" -> semantic.warning-bg-strong,
         "link" -> "transparent",
         _ -> semantic.interactive-hover
@@ -362,6 +376,7 @@ component Button(
         "ghost" -> "transparent",
         "destructive" -> semantic.destructive,
         "destructive-outline" -> semantic.surface,
+        "outline" -> semantic.surface,
         "warning" -> semantic.warning-bg,
         "link" -> "transparent",
         _ -> semantic.interactive
@@ -370,6 +385,7 @@ component Button(
     border: match variant {
       "secondary" -> borders.default,
       "destructive-outline" -> outlineBorder,
+      "outline"   -> borders.interactive,
       "warning"   -> borders.warning,
       _ -> "none"
     }
@@ -381,6 +397,7 @@ component Button(
         "ghost" -> semantic.surface-hover,
         "destructive" -> semantic.destructive-hover,
         "destructive-outline" -> semantic.destructive-bg,
+        "outline" -> semantic.interactive-bg,
         "warning" -> semantic.warning-bg-strong,
         "link" -> "transparent",
         _ -> semantic.interactive-hover
