@@ -88,6 +88,14 @@ component ListToolbar(query: string = '', searchLabel: text = 'Search', searchNa
 // `count` follows the label in the button's own color (Show's "Needs
 // attention 4"); `badge` is a filled count (Filters 2). Emits `press`; inside
 // a Popover's trigger the Popover opens it and `press` is ignored.
+//
+// Below 768px its tap area is at least 44px tall, and 44px wide when it is
+// icon-only (the ⋯), while the drawn box stays 32px (Vector #7149: mechanics
+// with dirty hands in the hangar). A transparent, aria-hidden box centered on
+// the button and at least 44 x 44 takes the taps around it; a tap on it is a
+// tap on the button. The toolbar's 8px padding and gap leave room for it:
+// 6px above and below, 5px beside the ⋯. At 768px and up it is exactly the
+// drawn box, so the clickable area is what you see.
 component ListToolButton(label: text, icon: string = '', chevron: boolean = false, set: boolean = false, count: string = '', badge: string = '', ariaLabel: text = '', iconOnly: boolean = false, haspopup: string = 'dialog', expanded: boolean = false) {
   @computed {
     bg: set ? semantic.interactive-bg : semantic.surface
@@ -103,11 +111,16 @@ component ListToolButton(label: text, icon: string = '', chevron: boolean = fals
     padX: iconOnly ? '8px' : '11px'
   }
   button {
+    position: relative
     height: 32px
     padding-y: 0
     padding-x: padX
     border: ring
     border-radius: 8px
+    // A literal radius makes the compiler clip the box's children
+    // (`overflow: clip`), which would cut the phone's tap area back to the
+    // drawn box. Nothing inside reaches the corners, so nothing needs it.
+    overflow: 'visible'
     background: bg
     cursor: 'pointer'
     layout: horizontal, gap: 6px, align: center
@@ -116,6 +129,19 @@ component ListToolButton(label: text, icon: string = '', chevron: boolean = fals
     aria-expanded: expanded
     on hover { background: hoverBg }
     on click: emit("press")
+    // The phone's tap area (see the header).
+    block {
+      position: absolute
+      top: 50%
+      left: 50%
+      width: 100%
+      height: 100%
+      min-width: responsive(44px, md: 0px)
+      min-height: responsive(44px, md: 0px)
+      transform: 'translate(-50%, -50%)'
+      aria-hidden: 'true'
+      data-touch-target: '1'
+    }
     block {
       visibility: hasIcon
       layout: horizontal, align: center
