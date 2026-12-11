@@ -486,7 +486,8 @@ component SendEmailDialog(
                     padding: 10px 12px
                     border: borders.default
                     border-radius: 8px
-                    background: semantic.surface-sunken
+                    // surface-raised, not Vector's surface-sunken: not a platform token.
+                    background: semantic.surface-raised
                     data-testid: 'send-email-details'
                     block {
                       visibility: hasFacts

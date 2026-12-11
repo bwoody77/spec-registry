@@ -1,6 +1,6 @@
 [package]
 name = "send-email-dialog"
-version = "0.1.0"
+version = "0.1.1"
 category = "components"
 description = "Review an email to people the host offers, edit it, send it, and see who it reached"
 license = "MIT"
