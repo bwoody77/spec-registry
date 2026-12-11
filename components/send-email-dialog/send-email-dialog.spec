@@ -6,10 +6,13 @@
 // (kit/send-email-dialog.spec and its helpers utils/send-email-dialog.spec,
 // Vector #7023) with the chip it draws, RemovableChip, so Vector's trip sheet
 // and cf's servicing mail build from one copy. Same props and emits as
-// Vector's. Vector's AppModal became the registry Modal with `chrome: false`:
-// the dialog draws its own header, body and footer (the footer is the last
-// row of the body, not a pinned slot), and refuses Escape or a backdrop click
-// while `sending` itself (`modalClosed` below).
+// Vector's, plus `dialogShadow` and `sunkenBackground` for the two looks a
+// registry component cannot name (Vector's shadow.modal and
+// semantic.surface-sunken). Vector's AppModal became the registry Modal with
+// `chrome: false`, drawn as AppModal drew it: the whole screen under 640px,
+// the footer stuck to the card's bottom (pinned to the screen's on a phone)
+// while the body scrolls, and Escape or a backdrop click refused while
+// `sending` (`modalClosed` below).
 //
 // GENERIC: the host owns what is offered and how it is sent. It hands over
 // `content` and answers `send` with `sending`, then `sendError` or `result`.
@@ -166,7 +169,14 @@ component SendEmailDialog(
   // The server's limits, checked here first.
   subjectMax: number = 200,
   messageMax: number = 5000,
-  width: string = '560px'
+  width: string = '560px',
+  // The dialog's shadow, '' for Modal's (elevation.floating). Vector passes
+  // its house shadow.modal.
+  dialogShadow: string = '',
+  // The fill of the To / Cc chips and the details box, '' for
+  // semantic.surface-raised. Vector passes semantic.surface-sunken, which is
+  // not a platform token, so a registry component may not assume it.
+  sunkenBackground: string = ''
 ) {
   @state {
     toIds: []
@@ -178,6 +188,19 @@ component SendEmailDialog(
     showErrors: false
     // True for one tick after a refused Escape / backdrop click (modalClosed).
     bouncing: false
+    // The footer's end-of-content marker (see the footer below), one per mount.
+    footEndId: uniqueId('send-email-end')
+  }
+
+  // The standard 640px: under it the dialog is the whole screen.
+  @viewport { sm: 640px }
+
+  // Is the end of the dialog's content on screen? The end block hangs over the
+  // footer's last pixel, so it is in view exactly when nothing is left to
+  // scroll to. Out of view, fields are passing behind the stuck footer and it
+  // draws its line.
+  @observe {
+    atEnd: Intersection(selector: '#' + footEndId)
   }
 
   @watch {
@@ -234,6 +257,30 @@ component SendEmailDialog(
     // Modal hides itself on Escape or a backdrop click, then emits close; a
     // refused one is shown again by a closed -> open edge one tick later.
     modalOpen: open && !bouncing
+    // Under 640px the dialog is the whole screen (Vector's AppModal, I-7198).
+    // On iOS and Android `@viewport` is false, so this is true there, where
+    // Modal is a native sheet that does not read it.
+    bleed: !sm
+    // Full screen, the content fills the screen less the notch and home bar,
+    // so a short dialog's footer still sits on the bottom edge. Spelled out,
+    // not 100%: the full-bleed box has only a min and a max height, so a
+    // percent inside it resolves to nothing.
+    footFill: bleed ? 'calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))' : '0px'
+    chipBg: sunkenBackground
+    detailsBg: sunkenBackground != '' ? sunkenBackground : semantic.surface-raised
+    // The footer (Vector's DialogFooter with the row this dialog gave it:
+    // padding 12px 20px, a rule above, wrapping when pinned). Pinned on a
+    // phone: sticky at the screen's bottom on a solid bar with its own rule,
+    // fields scrolling behind it. Stuck on a desktop: sticky at the card's
+    // bottom in the dialog's own look, a line above it only while fields are
+    // behind it (a shadow, so showing it moves nothing), and only once the
+    // observer has answered, so a short dialog never flashes one.
+    footPadding: bleed ? '12px 16px' : '0px'
+    footRule: bleed ? borders.default : 'none'
+    footBehind: !bleed && !atEndLoading && atEnd == false
+    footShadow: footBehind ? '0 -1px 0 ' + semantic.border : 'none'
+    footRowPadding: bleed ? '0px' : '12px 20px'
+    footRowRule: bleed ? 'none' : borders.default
   }
 
   @actions {
@@ -310,285 +357,317 @@ component SendEmailDialog(
   block {
     visibility: open
 
-    Modal(open: modalOpen, chrome: false, width: width, ariaLabel: dialogLabel) {
+    Modal(open: modalOpen, chrome: false, width: width, ariaLabel: dialogLabel, fullBleed: bleed, dialogShadow: dialogShadow) {
       on close: modalClosed()
 
+      // Vector's AppModal footer-slot layout: the content over the footer,
+      // filling the screen when full bleed so the footer sits on its bottom.
       block {
-        padding: '14px 12px 12px 20px'
-        border-bottom: borders.default
-        layout: horizontal, gap: 10px, align: center
+        layout: vertical
+        min-height: footFill
         block {
-          grow: true
-          text(heading) { color: semantic.text-primary, style: type.heading-sm, letter-spacing: '-0.01em' }
-        }
-        Button(label: 'Close', iconOnly: 'x', variant: 'ghost', size: 'sm', disabled: sending) { on click: close() }
-      }
-
-      block {
-        padding: '16px 20px'
-        layout: vertical, gap: 12px
-        data-testid: 'send-email-dialog'
-
-        block {
-          visibility: loading
-          text('Loading…') { color: semantic.text-tertiary, style: type.body-sm }
-        }
-        // The host empties loadError as each load starts, so a repeat is spoken.
-        ErrorBox(message: loadError, name: 'load', compact: true)
-
-        match phase {
-          'compose' -> {
+          grow: bleed
+          block {
+            padding: '14px 12px 12px 20px'
+            border-bottom: borders.default
+            layout: horizontal, gap: 10px, align: center
             block {
-              layout: vertical, gap: 12px
+              grow: true
+              text(heading) { color: semantic.text-primary, style: type.heading-sm, letter-spacing: '-0.01em' }
+            }
+            Button(label: 'Close', iconOnly: 'x', variant: 'ghost', size: 'sm', disabled: sending) { on click: close() }
+          }
 
-              block {
-                visibility: nobody
-                data-testid: 'send-email-nobody'
-                Alert(tone: 'warning', message: nobodyText, compact: true)
-              }
-              block {
-                visibility: ccOnly
-                data-testid: 'send-email-cc-only'
-                Alert(tone: 'warning', message: ccOnlyText, compact: true)
-              }
+          block {
+            padding: '16px 20px'
+            layout: vertical, gap: 12px
+            data-testid: 'send-email-dialog'
 
-              // To: everyone offered, each removable.
-              block {
-                layout: horizontal, gap: 10px, align: start
+            block {
+              visibility: loading
+              text('Loading…') { color: semantic.text-tertiary, style: type.body-sm }
+            }
+            // The host empties loadError as each load starts, so a repeat is spoken.
+            ErrorBox(message: loadError, name: 'load', compact: true)
+
+            match phase {
+              'compose' -> {
                 block {
-                  width: 56px
-                  padding: '5px 0 0 0'
-                  text('To') { color: semantic.text-secondary, style: type.label-sm }
-                }
-                block {
-                  grow: true
-                  min-width: 0px
-                  layout: vertical, gap: 4px
-                  data-field: 'to'
-                  // An email field's box, with no input in it.
+                  layout: vertical, gap: 12px
+
                   block {
-                    border: toBorder
-                    border-radius: 8px
-                    padding: 5px 6px
-                    min-height: 34px
-                    background: semantic.surface
-                    layout: horizontal, gap: 6px, align: center, wrap
-                    data-testid: 'send-email-to'
-                    each toPeople as p (p.id) {
-                      RemovableChip(label: sedPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', removeLabel: "Remove {p.name}", disabled: sending) {
-                        on remove(v): removeTo(v)
-                      }
+                    visibility: nobody
+                    data-testid: 'send-email-nobody'
+                    Alert(tone: 'warning', message: nobodyText, compact: true)
+                  }
+                  block {
+                    visibility: ccOnly
+                    data-testid: 'send-email-cc-only'
+                    Alert(tone: 'warning', message: ccOnlyText, compact: true)
+                  }
+
+                  // To: everyone offered, each removable.
+                  block {
+                    layout: horizontal, gap: 10px, align: start
+                    block {
+                      width: 56px
+                      padding: '5px 0 0 0'
+                      text('To') { color: semantic.text-secondary, style: type.label-sm }
                     }
                     block {
-                      visibility: toPeople.length == 0
-                      padding: '2px 4px'
-                      text('Nobody') { color: semantic.text-tertiary, style: type.body-sm }
-                    }
-                  }
-                  ErrorLine(message: toErr, name: 'to', size: 'caption')
-                }
-              }
-
-              // Cc: picked from the people offered, never typed.
-              block {
-                visibility: showCcRow
-                layout: horizontal, gap: 10px, align: start
-                block {
-                  width: 56px
-                  padding: '9px 0 0 0'
-                  text('Cc') { color: semantic.text-secondary, style: type.label-sm }
-                }
-                block {
-                  grow: true
-                  min-width: 0px
-                  layout: vertical, gap: 6px
-                  block {
-                    visibility: ccIds.length > 0
-                    layout: horizontal, gap: 6px, align: center, wrap
-                    data-testid: 'send-email-cc'
-                    each ccPeople as p (p.id) {
-                      RemovableChip(label: sedPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', removeLabel: "Remove {p.name}", disabled: sending) {
-                        on remove(v): removeCc(v)
-                      }
-                    }
-                  }
-                  block {
-                    visibility: hasCcChoices
-                    Select(options: ccChoices, value: '', placeholder: 'Add a person…', ariaLabel: 'Add a person to Cc', disabled: sending, testId: 'send-email-cc-pick') {
-                      on change(v): addCc(v)
-                    }
-                  }
-                }
-              }
-
-              // Who will not get it, and why: the host's words per person.
-              block {
-                visibility: hasSkipped
-                layout: horizontal, gap: 10px, align: start
-                data-testid: 'send-email-skipped'
-                block {
-                  width: 56px
-                  text('Not sent') { color: semantic.text-secondary, style: type.label-sm }
-                }
-                block {
-                  grow: true
-                  min-width: 0px
-                  layout: vertical, gap: 2px
-                  each skippedLeft as p (p.id) {
-                    block {
-                      layout: horizontal, gap: 6px, wrap
-                      text(sedPersonLabel(p)) { color: semantic.text-primary, style: type.label-sm }
-                      text(p.why) { color: semantic.text-tertiary, style: type.label-sm }
-                    }
-                  }
-                }
-              }
-
-              block {
-                layout: horizontal, gap: 10px, align: start
-                block {
-                  width: 56px
-                  padding: '9px 0 0 0'
-                  text('Subject') { color: semantic.text-secondary, style: type.label-sm }
-                }
-                block {
-                  grow: true
-                  min-width: 0px
-                  FormField(ariaLabel: 'Subject', value: subject, field: 'subject', error: subjectErr != '', errorMessage: subjectErr) {
-                    on input(v): setSubject(v)
-                    on submit: send()
-                  }
-                }
-              }
-
-              block {
-                layout: horizontal, gap: 10px, align: start
-                block {
-                  width: 56px
-                  padding: '9px 0 0 0'
-                  text('Message') { color: semantic.text-secondary, style: type.label-sm }
-                }
-                block {
-                  grow: true
-                  min-width: 0px
-                  layout: vertical, gap: 6px
-                  block {
-                    visibility: hasGreeting
-                    text(greeting) { color: semantic.text-tertiary, style: type.body-sm }
-                  }
-                  FormField(ariaLabel: 'Message', inputType: 'textarea', value: message, field: 'message', error: messageErr != '', errorMessage: messageErr) {
-                    on input(v): setMessage(v)
-                  }
-                  // What every copy says about its subject, read-only.
-                  block {
-                    visibility: hasDetails
-                    layout: vertical, gap: 8px
-                    padding: 10px 12px
-                    border: borders.default
-                    border-radius: 8px
-                    // surface-raised, not Vector's surface-sunken: not a platform token.
-                    background: semantic.surface-raised
-                    data-testid: 'send-email-details'
-                    block {
-                      visibility: hasFacts
-                      layout: grid, columns: 'max-content minmax(0, 1fr)', gap: '2px 12px'
-                      each facts as fa (fa.label) {
-                        text(fa.label) { color: semantic.text-tertiary, style: type.label-sm }
-                        text(fa.value) { color: semantic.text-primary, style: type.label-sm }
-                      }
-                    }
-                    // The table scrolls sideways on a phone rather than crushing its columns.
-                    block {
-                      visibility: hasTable
-                      overflow: 'auto'
+                      grow: true
+                      min-width: 0px
+                      layout: vertical, gap: 4px
+                      data-field: 'to'
+                      // An email field's box, with no input in it.
                       block {
-                        layout: grid, columns: tableCols, gap: '2px 14px'
-                        each tableHead as c (c.key) {
-                          text(c.text) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+                        border: toBorder
+                        border-radius: 8px
+                        padding: 5px 6px
+                        min-height: 34px
+                        background: semantic.surface
+                        layout: horizontal, gap: 6px, align: center, wrap
+                        data-testid: 'send-email-to'
+                        each toPeople as p (p.id) {
+                          RemovableChip(label: sedPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', removeLabel: "Remove {p.name}", disabled: sending, background: chipBg) {
+                            on remove(v): removeTo(v)
+                          }
                         }
-                        each tableCells as c (c.key) {
-                          text(c.text) { color: semantic.text-primary, style: type.label-sm, white-space: 'nowrap' }
+                        block {
+                          visibility: toPeople.length == 0
+                          padding: '2px 4px'
+                          text('Nobody') { color: semantic.text-tertiary, style: type.body-sm }
+                        }
+                      }
+                      ErrorLine(message: toErr, name: 'to', size: 'caption')
+                    }
+                  }
+
+                  // Cc: picked from the people offered, never typed.
+                  block {
+                    visibility: showCcRow
+                    layout: horizontal, gap: 10px, align: start
+                    block {
+                      width: 56px
+                      padding: '9px 0 0 0'
+                      text('Cc') { color: semantic.text-secondary, style: type.label-sm }
+                    }
+                    block {
+                      grow: true
+                      min-width: 0px
+                      layout: vertical, gap: 6px
+                      block {
+                        visibility: ccIds.length > 0
+                        layout: horizontal, gap: 6px, align: center, wrap
+                        data-testid: 'send-email-cc'
+                        each ccPeople as p (p.id) {
+                          RemovableChip(label: sedPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', removeLabel: "Remove {p.name}", disabled: sending, background: chipBg) {
+                            on remove(v): removeCc(v)
+                          }
+                        }
+                      }
+                      block {
+                        visibility: hasCcChoices
+                        Select(options: ccChoices, value: '', placeholder: 'Add a person…', ariaLabel: 'Add a person to Cc', disabled: sending, testId: 'send-email-cc-pick') {
+                          on change(v): addCc(v)
                         }
                       }
                     }
                   }
+
+                  // Who will not get it, and why: the host's words per person.
                   block {
-                    visibility: hasLinks
-                    layout: vertical, gap: 2px
-                    data-testid: 'send-email-links'
-                    each links as l {
-                      block {
-                        layout: horizontal, gap: 6px, align: center
-                        Icon(name: 'link', size: 12, color: semantic.text-tertiary)
-                        text(l) { color: semantic.interactive-text, style: type.label-sm }
+                    visibility: hasSkipped
+                    layout: horizontal, gap: 10px, align: start
+                    data-testid: 'send-email-skipped'
+                    block {
+                      width: 56px
+                      text('Not sent') { color: semantic.text-secondary, style: type.label-sm }
+                    }
+                    block {
+                      grow: true
+                      min-width: 0px
+                      layout: vertical, gap: 2px
+                      each skippedLeft as p (p.id) {
+                        block {
+                          layout: horizontal, gap: 6px, wrap
+                          text(sedPersonLabel(p)) { color: semantic.text-primary, style: type.label-sm }
+                          text(p.why) { color: semantic.text-tertiary, style: type.label-sm }
+                        }
                       }
                     }
                   }
+
                   block {
-                    visibility: hasNote
-                    text(note) { color: semantic.text-tertiary, style: type.label-sm }
+                    layout: horizontal, gap: 10px, align: start
+                    block {
+                      width: 56px
+                      padding: '9px 0 0 0'
+                      text('Subject') { color: semantic.text-secondary, style: type.label-sm }
+                    }
+                    block {
+                      grow: true
+                      min-width: 0px
+                      FormField(ariaLabel: 'Subject', value: subject, field: 'subject', error: subjectErr != '', errorMessage: subjectErr) {
+                        on input(v): setSubject(v)
+                        on submit: send()
+                      }
+                    }
+                  }
+
+                  block {
+                    layout: horizontal, gap: 10px, align: start
+                    block {
+                      width: 56px
+                      padding: '9px 0 0 0'
+                      text('Message') { color: semantic.text-secondary, style: type.label-sm }
+                    }
+                    block {
+                      grow: true
+                      min-width: 0px
+                      layout: vertical, gap: 6px
+                      block {
+                        visibility: hasGreeting
+                        text(greeting) { color: semantic.text-tertiary, style: type.body-sm }
+                      }
+                      FormField(ariaLabel: 'Message', inputType: 'textarea', value: message, field: 'message', error: messageErr != '', errorMessage: messageErr) {
+                        on input(v): setMessage(v)
+                      }
+                      // What every copy says about its subject, read-only.
+                      block {
+                        visibility: hasDetails
+                        layout: vertical, gap: 8px
+                        padding: 10px 12px
+                        border: borders.default
+                        border-radius: 8px
+                        background: detailsBg
+                        data-testid: 'send-email-details'
+                        block {
+                          visibility: hasFacts
+                          layout: grid, columns: 'max-content minmax(0, 1fr)', gap: '2px 12px'
+                          each facts as fa (fa.label) {
+                            text(fa.label) { color: semantic.text-tertiary, style: type.label-sm }
+                            text(fa.value) { color: semantic.text-primary, style: type.label-sm }
+                          }
+                        }
+                        // The table scrolls sideways on a phone rather than crushing its columns.
+                        block {
+                          visibility: hasTable
+                          overflow: 'auto'
+                          block {
+                            layout: grid, columns: tableCols, gap: '2px 14px'
+                            each tableHead as c (c.key) {
+                              text(c.text) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+                            }
+                            each tableCells as c (c.key) {
+                              text(c.text) { color: semantic.text-primary, style: type.label-sm, white-space: 'nowrap' }
+                            }
+                          }
+                        }
+                      }
+                      block {
+                        visibility: hasLinks
+                        layout: vertical, gap: 2px
+                        data-testid: 'send-email-links'
+                        each links as l {
+                          block {
+                            layout: horizontal, gap: 6px, align: center
+                            Icon(name: 'link', size: 12, color: semantic.text-tertiary)
+                            text(l) { color: semantic.interactive-text, style: type.label-sm }
+                          }
+                        }
+                      }
+                      block {
+                        visibility: hasNote
+                        text(note) { color: semantic.text-tertiary, style: type.label-sm }
+                      }
+                    }
+                  }
+
+                  // The host empties sendError as each send starts, so a repeat is spoken.
+                  ErrorBox(message: sendError, name: 'send-email-error', compact: true)
+                }
+              }
+              'sent' -> {
+                block {
+                  layout: vertical, gap: 12px
+                  data-testid: 'send-email-result'
+                  text(resultTitle) { color: semantic.text-primary, style: type.body-sm-strong }
+                  block {
+                    visibility: hasSent
+                    layout: vertical, gap: 4px
+                    text('Emailed') { color: semantic.text-secondary, style: type.label-sm }
+                    each sentList as p (p.id) {
+                      text(sedPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
+                    }
+                  }
+                  block {
+                    visibility: hasNotSent
+                    layout: vertical, gap: 4px
+                    text('Not emailed') { color: semantic.text-secondary, style: type.label-sm }
+                    each notSentList as p (p.id) {
+                      block {
+                        layout: horizontal, gap: 6px, wrap
+                        text(sedPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
+                        text(p.why) { color: semantic.text-tertiary, style: type.label-sm }
+                      }
+                    }
                   }
                 }
               }
-
-              // The host empties sendError as each send starts, so a repeat is spoken.
-              ErrorBox(message: sendError, name: 'send-email-error', compact: true)
+              _ -> {}
             }
           }
-          'sent' -> {
+        }
+
+        // The footer: sticky at the bottom of Modal's scrolling body.
+        block {
+          position: 'sticky'
+          bottom: 0px
+          padding: footPadding
+          border-top: footRule
+          background: semantic.surface
+          shadow: footShadow
+          // Above a field's own positioned bits (a focus ring) scrolling behind it.
+          z-index: 2
+          data-dialog-footer: 'true'
+          block {
+            padding: '0px'
+            // No `align`: the buttons stretch to the row's height.
             block {
-              layout: vertical, gap: 12px
-              data-testid: 'send-email-result'
-              text(resultTitle) { color: semantic.text-primary, style: type.body-sm-strong }
+              padding: footRowPadding
+              border-top: footRowRule
+              background: 'transparent'
+              layout: horizontal, gap: 8px, justify: end, wrap: bleed
               block {
-                visibility: hasSent
-                layout: vertical, gap: 4px
-                text('Emailed') { color: semantic.text-secondary, style: type.label-sm }
-                each sentList as p (p.id) {
-                  text(sedPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
+                visibility: hasSide && phase == 'compose'
+                Button(label: sideLabel, variant: sideVariant, iconLeft: sideIcon, disabled: sending) { on click: side() }
+              }
+              block { grow: true }
+              block {
+                visibility: phase != 'sent'
+                Button(label: 'Cancel', variant: 'secondary', disabled: sending) { on click: close() }
+              }
+              block {
+                visibility: phase == 'compose'
+                Button(label: sendLabel, variant: 'primary', iconLeft: 'mail', disabled: nobody, loading: sending, loadingLabel: 'Sending…') { // lint-ok: disabled-not-validation — nobody is offered at all, so no edit can make it sendable; nobodyText says why
+                  on click: send()
                 }
               }
               block {
-                visibility: hasNotSent
-                layout: vertical, gap: 4px
-                text('Not emailed') { color: semantic.text-secondary, style: type.label-sm }
-                each notSentList as p (p.id) {
-                  block {
-                    layout: horizontal, gap: 6px, wrap
-                    text(sedPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
-                    text(p.why) { color: semantic.text-tertiary, style: type.label-sm }
-                  }
-                }
+                visibility: phase == 'sent'
+                Button(label: 'Done', variant: 'primary') { on click: close() }
               }
             }
           }
-          _ -> {}
         }
-      }
-
-      // The footer: the last row, a rule above it, wrapping on a narrow screen.
-      block {
-        padding: '12px 20px'
-        border-top: borders.default
-        layout: horizontal, gap: 8px, align: center, wrap
+        // The end of the content, for the footer's line: one pixel high, it
+        // hangs over the footer's last pixel and gives the space back.
         block {
-          visibility: hasSide && phase == 'compose'
-          Button(label: sideLabel, variant: sideVariant, iconLeft: sideIcon, disabled: sending) { on click: side() }
-        }
-        block { grow: true }
-        block {
-          visibility: phase != 'sent'
-          Button(label: 'Cancel', variant: 'secondary', disabled: sending) { on click: close() }
-        }
-        block {
-          visibility: phase == 'compose'
-          Button(label: sendLabel, variant: 'primary', iconLeft: 'mail', disabled: nobody, loading: sending, loadingLabel: 'Sending…') { // lint-ok: disabled-not-validation — nobody is offered at all, so no edit can make it sendable; nobodyText says why
-            on click: send()
-          }
-        }
-        block {
-          visibility: phase == 'sent'
-          Button(label: 'Done', variant: 'primary') { on click: close() }
+          id: footEndId
+          height: 1px
+          margin: 'calc(0px - 1px) 0 -0px 0'
+          aria-hidden: 'true'
         }
       }
     }
