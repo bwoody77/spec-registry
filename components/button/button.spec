@@ -20,6 +20,8 @@
 //   truncate       opt in: a label longer than the button's column ends in "…"
 //   fontSize       opt in: the label at a fixed size ('13px'), for an app whose
 //                  type scale is fixed (Vector #4819); '' reads the size's level
+//   touch          opt in: below 768px, taps land in a box at least 44px tall
+//                  centered on the button; it draws the same (Vector #7149)
 //
 // PRESSED IS A PAINT UNTIL YOU SAY WHAT IT MEANS.
 //   `pressed` darkens the background and insets the shadow. That is all it did:
@@ -200,7 +202,18 @@ component Button(
   // iOS it lowers to `.font(.system(size:))`, which Dynamic Type leaves alone.
   // The label is two arms of a `match` (see labelArm), not one bound
   // `font-size:`, because a `font-size:` bound to '' clears the level's size.
-  fontSize:     string  = ""
+  fontSize:     string  = "",
+  // `touch` (Vector #7149): below 768px the button takes taps in a box at
+  // least 44px tall, centered on it and as wide as it, so an sm button in a
+  // phone toolbar is a finger-high target while it draws exactly as before.
+  // A transparent, aria-hidden child carries it; a tap on it is a tap on the
+  // button. It reaches up and down only: a button's neighbors in a row sit
+  // closer than 44px apart, and a box reaching sideways would take taps off
+  // the neighbor's own face. At 768px and up the child is exactly the button.
+  // Off by default: the caller turns it on where the room above and below
+  // can take it (a list toolbar's padding). It does not reach past a
+  // `truncate` button, whose overflow clips it.
+  touch:        boolean = false
 ) {
   @computed {
     isIconOnly: iconOnly != ""
@@ -294,6 +307,9 @@ component Button(
 
     // null removes the attribute; "" would set data-testid="".
     testIdAttr: testId != "" ? testId : null
+
+    // `touch`: the tap box is placed against the button. '' sets no style.
+    touchPosition: touch ? "relative" : ""
   }
 
   // NOTE: Conditional rendering uses `visibility:` on always-emitted nodes
@@ -320,6 +336,7 @@ component Button(
     aria-pressed: ariaPressed
     aria-expanded: ariaExpanded
     data-testid: testIdAttr
+    position: touchPosition
     // `justify:` takes an expression (ast-to-ir.ts `buildMappedAlignment`),
     // which lowers to a bindStyle carrying Spec's word→CSS table inline — so
     // "start" reaches the element as `flex-start` and "between" as
@@ -414,6 +431,21 @@ component Button(
     // every statement after it. Handlers that declare no parameter simply
     // ignore the extra argument.
     on click(event): emit("click", event)
+
+    // `touch`'s tap box (see the prop): out of the flow, so the row lays out
+    // as before, and only built where a caller turned it on.
+    block {
+      visibility: touch
+      position: absolute
+      top: 50%
+      left: 50%
+      width: 100%
+      height: 100%
+      min-height: responsive(44px, md: 0px)
+      transform: "translate(-50%, -50%)"
+      aria-hidden: "true"
+      data-touch-target: "1"
+    }
 
     // The loading ring, first in the row (see the header). Its box is
     // display:none while idle; the two icon blocks below step aside for it.
