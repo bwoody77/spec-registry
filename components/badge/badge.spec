@@ -21,12 +21,17 @@
 // lowers Badge natively (ir-to-swift-ui), as `.system(size:, weight: .medium)`.
 // Two arms of a `match`, because a `font-size:` bound to '' clears the
 // level's size. The arm never changes at a call site, so one arm mounts.
+//
+// `variant: "success"` draws exactly as "neutral" (spec#440): a fine state is
+// plain gray, not green (Vector rule 74), so every page passing "success"
+// inherits that with no edit. The value stays accepted. The badge-success-*
+// tokens are no longer read here; Alert and Toast keep their severity colors.
 component Badge(text: text, variant: string = "neutral", shape: string = "pill", fontSize: string = "") {
   @computed {
     badgeArm: fontSize != "" ? "fixed" : "level"
     badgeColor: match variant {
       "info" -> token.badge-info-color,
-      "success" -> token.badge-success-color,
+      "success" -> token.badge-neutral-color,
       "warning" -> token.badge-warning-color,
       "error" -> token.badge-error-color,
       "neutral" -> token.badge-neutral-color,
@@ -46,7 +51,7 @@ component Badge(text: text, variant: string = "neutral", shape: string = "pill",
     cursor: "default"
     background: match variant {
       "info" -> token.badge-info-bg,
-      "success" -> token.badge-success-bg,
+      "success" -> token.badge-neutral-bg,
       "warning" -> token.badge-warning-bg,
       "error" -> token.badge-error-bg,
       "neutral" -> token.badge-neutral-bg,
