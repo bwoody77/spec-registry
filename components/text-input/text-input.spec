@@ -329,7 +329,12 @@ component TextInput(
         _ -> match tone {
           "warning" -> semantic.warning-bg,
           "danger"  -> semantic.destructive-bg,
-          _ -> token.input-bg
+          // Read-only draws gray (spec#456), below error and tone so a
+          // read-only field in either state still says so.
+          _ -> match readonly {
+            true -> token.input-readonlyBg,
+            _ -> token.input-bg
+          }
         }
       }
       border: match error {
