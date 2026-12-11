@@ -1,0 +1,102 @@
+{
+  "Add a person to Cc": {
+    "value": "Agregar una persona en Cc",
+    "draft": true
+  },
+  "Add a person…": {
+    "value": "Agregar una persona…",
+    "draft": true
+  },
+  "Cancel": {
+    "value": "Cancelar",
+    "draft": true
+  },
+  "Cc": {
+    "value": "Cc",
+    "draft": true
+  },
+  "Close": {
+    "value": "Cerrar",
+    "draft": true
+  },
+  "Done": {
+    "value": "Listo",
+    "draft": true
+  },
+  "Emailed": {
+    "value": "Enviado por correo",
+    "draft": true
+  },
+  "Enter a message.": {
+    "value": "Escriba un mensaje.",
+    "draft": true
+  },
+  "Enter a subject.": {
+    "value": "Escriba un asunto.",
+    "draft": true
+  },
+  "Keep the message under {messageMax} characters.": {
+    "value": "El mensaje debe tener menos de {messageMax} caracteres.",
+    "draft": true
+  },
+  "Keep the subject under {subjectMax} characters.": {
+    "value": "El asunto debe tener menos de {subjectMax} caracteres.",
+    "draft": true
+  },
+  "Loading…": {
+    "value": "Cargando…",
+    "draft": true
+  },
+  "Message": {
+    "value": "Mensaje",
+    "draft": true
+  },
+  "Nobody": {
+    "value": "Nadie",
+    "draft": true
+  },
+  "Nobody here can receive this email, so there is nothing to send.": {
+    "value": "Nadie aquí puede recibir este correo, así que no hay nada que enviar.",
+    "draft": true
+  },
+  "Nobody is on To. Add someone as Cc to send it to them.": {
+    "value": "No hay nadie en Para. Agregue a alguien en Cc para enviárselo.",
+    "draft": true
+  },
+  "Not emailed": {
+    "value": "No enviado",
+    "draft": true
+  },
+  "Not sent": {
+    "value": "No se envía",
+    "draft": true
+  },
+  "Pick at least one person to send to.": {
+    "value": "Elija al menos una persona a quien enviarlo.",
+    "draft": true
+  },
+  "Remove {p.name}": {
+    "value": "Quitar a {p.name}",
+    "draft": true
+  },
+  "Send": {
+    "value": "Enviar",
+    "draft": true
+  },
+  "Send email": {
+    "value": "Enviar correo",
+    "draft": true
+  },
+  "Sending…": {
+    "value": "Enviando…",
+    "draft": true
+  },
+  "Subject": {
+    "value": "Asunto",
+    "draft": true
+  },
+  "To": {
+    "value": "Para",
+    "draft": true
+  }
+}
