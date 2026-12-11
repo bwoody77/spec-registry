@@ -71,6 +71,9 @@ component FormField(
   showErrors:   boolean = false,
   error:        boolean = false,
   errorMessage: text  = '',
+  // Forwarded to the built-in TextInput (forms 0.15.0, spec#456): the box
+  // draws the gray read-only fill and takes no typing.
+  readonly:     boolean = false,
   // Forwarded verbatim to the built-in TextInput; its value space is
   // TextInput's ("default" | "warning" | "danger" | "highlight").
   //
@@ -325,7 +328,7 @@ component FormField(
       // would render a second visible copy of every field's label.
       TextInput(value: value, placeholder: placeholder, type: inputType,
                 autocomplete: autocomplete,
-                ariaLabel: effAriaLabel, tone: tone,
+                ariaLabel: effAriaLabel, tone: tone, readonly: readonly,
                 error: effError, errorMessage: effMsg) {
         on change(x): emit("input", x)
         on keydown(e): onKey(e)
