@@ -1,6 +1,6 @@
 [package]
 name = "removable-chip"
-version = "0.2.0"
+version = "0.2.1"
 category = "components"
 description = "Compact token with a remove button, optionally a clickable label"
 license = "MIT"

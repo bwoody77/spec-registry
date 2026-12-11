@@ -23,7 +23,7 @@
 // signal would stick on whatever state it first rendered in — the bug
 // chip.spec documents at length.
 component RemovableChip(
-  label:       string,
+  label:       text,
   // Payload for both emits. The caller's id, which is not always the label
   // (a chip may show a registration and remove by aircraft id).
   value:       string  = '',
