@@ -31,10 +31,12 @@ component RemovableChip(
   shape:       string  = 'square',
   // 'interactive' — tinted fill, for a chip that represents something already
   // chosen — or 'neutral', the raised fill for one of many equal tokens.
-  // (Vector's kit drew it on semantic.surface-sunken, which is not a platform
-  // token, so a registry component may not assume it: data-grid-spec's
-  // `groupBackground` note.)
   tone:        string  = 'interactive',
+  // The fill, '' for the tone's own. An app whose neutral chips sit on a
+  // sunken surface passes it (Vector: `background: semantic.surface-sunken`):
+  // surface-sunken is not a platform token, so a registry component may not
+  // assume it (data-grid-spec's `groupBackground` note).
+  background:  string  = '',
   // When true the label is its own button and emits `pick`. When false it is
   // inert text and the ✕ is the chip's only action.
   clickable:   boolean = false,
@@ -55,7 +57,7 @@ component RemovableChip(
 ) {
   @computed {
     chipRadius: shape == 'pill' ? 999px : 6px
-    chipBg:     tone == 'neutral' ? semantic.surface-raised : semantic.interactive-bg
+    chipBg:     background != '' ? background : (tone == 'neutral' ? semantic.surface-raised : semantic.interactive-bg)
     chipBorder: tone == 'neutral' ? borders.default : borders.interactive
     chipFg:     tone == 'neutral' ? semantic.text-secondary : semantic.interactive-text
     // The clickable label carries its own padding, so the root gives back the
