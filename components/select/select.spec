@@ -88,7 +88,7 @@ fn selectTypeAheadIndex(options: list, buffer: string, current: number) -> numbe
 // Type leaves alone (the open Menu is the system's and keeps its own font).
 // Each text is two arms of a `match` (see textArm), not one bound
 // `font-size:`, because a `font-size:` bound to '' clears the level's size.
-component Select(options: array = [], value: string = "", highlight: string = "", placeholder: text = "Select...", searchable: boolean = false, disabled: boolean = false, label: text = "", clearable: boolean = false, clearLabel: text = "Clear selection", error: boolean = false, errorMessage: text = "", ariaLabel: text = "", autoFocus: boolean = false, size: string = "md", appearance: string = "field", testId: string = "", fontSize: string = "", valueColor: string = "") {
+component Select(options: array = [], value: string = "", highlight: string = "", placeholder: text = "Select...", searchable: boolean = false, disabled: boolean = false, readonly: boolean = false, label: text = "", clearable: boolean = false, clearLabel: text = "Clear selection", error: boolean = false, errorMessage: text = "", ariaLabel: text = "", autoFocus: boolean = false, size: string = "md", appearance: string = "field", testId: string = "", fontSize: string = "", valueColor: string = "") {
   @state {
     open: false
     query: ""
@@ -130,6 +130,7 @@ component Select(options: array = [], value: string = "", highlight: string = ""
     // null, not "false" or "": bindAttr removes the attribute, so a Select
     // with no error carries neither.
     invalidAttr: error == true ? 'true' : null
+    readonlyAttr: readonly == true ? 'true' : null
     describedBy: errShown ? msgId : null
 
     // ── size: "md" (default, unchanged) | "sm" ───────────────────────────────
@@ -203,8 +204,11 @@ component Select(options: array = [], value: string = "", highlight: string = ""
     triggerBorder: error == true
       ? token.input-borderWidth + " solid " + semantic.destructive
       : (isBoxless ? "none" : (focused ? token.input-borderWidth + " solid " + token.input-focusBorder : token.input-borderWidth + " solid " + token.select-border))
-    triggerBg: isBoxless ? "transparent" : token.select-bg
-    triggerHoverBg: disabled || isBoxless ? triggerBg : semantic.surface-raised
+    // `readonly` (spec#456): the value stays readable at full strength on the
+    // gray read-only fill TextInput draws (token.input-readonlyBg), and the
+    // list never opens. `disabled` still dims the whole control.
+    triggerBg: isBoxless ? "transparent" : (readonly ? token.input-readonlyBg : token.select-bg)
+    triggerHoverBg: disabled || readonly || isBoxless ? triggerBg : semantic.surface-raised
     triggerJustify: isInline ? "end" : (isPlain ? "start" : "between")
     triggerGap: isInline ? spacing.1 : (isPlain ? '4px' : '0px')
     // `valueColor` (0.17.0): the picked value, and its caret, in a color the
@@ -296,14 +300,14 @@ component Select(options: array = [], value: string = "", highlight: string = ""
       }
     }
     toggleOpen() {
-      if disabled == false {
+      if disabled == false && readonly == false {
         open = open == false
         query = ""
         highlightIndex = openIndex
       }
     }
     openDropdown() {
-      if disabled == false && open == false {
+      if disabled == false && readonly == false && open == false {
         open = true
         query = ""
         highlightIndex = openIndex
@@ -387,7 +391,7 @@ component Select(options: array = [], value: string = "", highlight: string = ""
         _ -> "none"
       }
       border-radius: token.select-radius
-      cursor: disabled ? "not-allowed" : "pointer"
+      cursor: disabled ? "not-allowed" : (readonly ? "default" : "pointer")
       opacity: disabled ? 0.5 : 1
       transition: transition.focus
       tabindex: "0"
@@ -406,6 +410,7 @@ component Select(options: array = [], value: string = "", highlight: string = ""
       // generic word when there is genuinely nothing to say.
       aria-label: ariaLabel != "" ? ariaLabel : (label != "" ? label : "Select")
       aria-invalid: invalidAttr
+      aria-readonly: readonlyAttr
       aria-describedby: describedBy
       on hover { background: triggerHoverBg }
       on click: toggleOpen()
@@ -438,6 +443,10 @@ component Select(options: array = [], value: string = "", highlight: string = ""
           }
           return
         }
+        // Read-only: no key opens the list or changes the value (type-ahead
+        // on a closed Select picks a value). Tab still moves on: nothing here
+        // cancels it.
+        if readonly { return }
         // Type-ahead: one printable character, with no Ctrl, Cmd or Alt
         // (a shortcut is not a letter). Space joins a search already under
         // way ("cessna 1"); on its own it still opens or picks, below. Kept
