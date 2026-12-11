@@ -1,6 +1,6 @@
 {
   "Add a person to Cc": {
-    "value": "Agregar una persona en Cc",
+    "value": "Agregar una persona en CC",
     "draft": true
   },
   "Add a person…": {
@@ -12,7 +12,7 @@
     "draft": true
   },
   "Cc": {
-    "value": "Cc",
+    "value": "CC",
     "draft": true
   },
   "Close": {
@@ -68,7 +68,7 @@
     "draft": true
   },
   "Not sent": {
-    "value": "No se envía",
+    "value": "No enviado",
     "draft": true
   },
   "Pick at least one person to send to.": {
