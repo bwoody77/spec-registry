@@ -195,14 +195,6 @@ component SendEmailDialog(
   // The standard 640px: under it the dialog is the whole screen.
   @viewport { sm: 640px }
 
-  // Is the end of the dialog's content on screen? The end block hangs over the
-  // footer's last pixel, so it is in view exactly when nothing is left to
-  // scroll to. Out of view, fields are passing behind the stuck footer and it
-  // draws its line.
-  @observe {
-    atEnd: Intersection(selector: '#' + footEndId)
-  }
-
   @watch {
     open!: { if open { resetForm() } }
     content: { if open && content != null && !touched { fillFrom(content) } }
@@ -268,19 +260,6 @@ component SendEmailDialog(
     footFill: bleed ? 'calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))' : '0px'
     chipBg: sunkenBackground
     detailsBg: sunkenBackground != '' ? sunkenBackground : semantic.surface-raised
-    // The footer (Vector's DialogFooter with the row this dialog gave it:
-    // padding 12px 20px, a rule above, wrapping when pinned). Pinned on a
-    // phone: sticky at the screen's bottom on a solid bar with its own rule,
-    // fields scrolling behind it. Stuck on a desktop: sticky at the card's
-    // bottom in the dialog's own look, a line above it only while fields are
-    // behind it (a shadow, so showing it moves nothing), and only once the
-    // observer has answered, so a short dialog never flashes one.
-    footPadding: bleed ? '12px 16px' : '0px'
-    footRule: bleed ? borders.default : 'none'
-    footBehind: !bleed && !atEndLoading && atEnd == false
-    footShadow: footBehind ? '0 -1px 0 ' + semantic.border : 'none'
-    footRowPadding: bleed ? '0px' : '12px 20px'
-    footRowRule: bleed ? 'none' : borders.default
   }
 
   @actions {
@@ -621,44 +600,25 @@ component SendEmailDialog(
         }
 
         // The footer: sticky at the bottom of Modal's scrolling body.
-        block {
-          position: 'sticky'
-          bottom: 0px
-          padding: footPadding
-          border-top: footRule
-          background: semantic.surface
-          shadow: footShadow
-          // Above a field's own positioned bits (a focus ring) scrolling behind it.
-          z-index: 2
-          data-dialog-footer: 'true'
+        SendEmailDialogFooter(pinned: bleed, endId: footEndId) {
           block {
-            padding: '0px'
-            // No `align`: the buttons stretch to the row's height.
-            block {
-              padding: footRowPadding
-              border-top: footRowRule
-              background: 'transparent'
-              layout: horizontal, gap: 8px, justify: end, wrap: bleed
-              block {
-                visibility: hasSide && phase == 'compose'
-                Button(label: sideLabel, variant: sideVariant, iconLeft: sideIcon, disabled: sending) { on click: side() }
-              }
-              block { grow: true }
-              block {
-                visibility: phase != 'sent'
-                Button(label: 'Cancel', variant: 'secondary', disabled: sending) { on click: close() }
-              }
-              block {
-                visibility: phase == 'compose'
-                Button(label: sendLabel, variant: 'primary', iconLeft: 'mail', disabled: nobody, loading: sending, loadingLabel: 'Sending…') { // lint-ok: disabled-not-validation — nobody is offered at all, so no edit can make it sendable; nobodyText says why
-                  on click: send()
-                }
-              }
-              block {
-                visibility: phase == 'sent'
-                Button(label: 'Done', variant: 'primary') { on click: close() }
-              }
+            visibility: hasSide && phase == 'compose'
+            Button(label: sideLabel, variant: sideVariant, iconLeft: sideIcon, disabled: sending) { on click: side() }
+          }
+          block { grow: true }
+          block {
+            visibility: phase != 'sent'
+            Button(label: 'Cancel', variant: 'secondary', disabled: sending) { on click: close() }
+          }
+          block {
+            visibility: phase == 'compose'
+            Button(label: sendLabel, variant: 'primary', iconLeft: 'mail', disabled: nobody, loading: sending, loadingLabel: 'Sending…') { // lint-ok: disabled-not-validation — nobody is offered at all, so no edit can make it sendable; nobodyText says why
+              on click: send()
             }
+          }
+          block {
+            visibility: phase == 'sent'
+            Button(label: 'Done', variant: 'primary') { on click: close() }
           }
         }
         // The end of the content, for the footer's line: one pixel high, it
@@ -669,6 +629,60 @@ component SendEmailDialog(
           margin: 'calc(0px - 1px) 0 -0px 0'
           aria-hidden: 'true'
         }
+      }
+    }
+  }
+}
+
+// SendEmailDialog's footer: Vector's DialogFooter with the row the dialog gave
+// it (padding 12px 20px, a rule above, wrapping when pinned). Pinned on a
+// phone: sticky at the screen's bottom on a solid bar with its own rule, fields
+// scrolling behind it. Stuck on a desktop: sticky at the card's bottom in the
+// dialog's own look, a line above it only while fields are behind it (a
+// shadow, so showing it moves nothing), and only once the observer has
+// answered, so a short dialog never flashes one.
+//
+// A component of its own so the observer starts with the dialog's content: the
+// dialog mounts closed, Modal builds its content only when it opens, and the
+// Intersection provider looks for its element once, a frame after mounting.
+// Watched from the dialog itself, it found nothing and the line stayed on over
+// a form that fits.
+component SendEmailDialogFooter(pinned: boolean = false, endId: string = '') {
+  // Is the end of the dialog's content on screen? The end block hangs over the
+  // footer's last pixel, so it is in view exactly when nothing is left to
+  // scroll to. Out of view, fields are passing behind the footer.
+  @observe {
+    atEnd: Intersection(selector: '#' + endId)
+  }
+
+  @computed {
+    behind: !pinned && endId != '' && !atEndLoading && atEnd == false
+    footShadow: behind ? '0 -1px 0 ' + semantic.border : 'none'
+    footPadding: pinned ? '12px 16px' : '0px'
+    footRule: pinned ? borders.default : 'none'
+    rowPadding: pinned ? '0px' : '12px 20px'
+    rowRule: pinned ? 'none' : borders.default
+  }
+
+  block {
+    position: 'sticky'
+    bottom: 0px
+    padding: footPadding
+    border-top: footRule
+    background: semantic.surface
+    shadow: footShadow
+    // Above a field's own positioned bits (a focus ring) scrolling behind it.
+    z-index: 2
+    data-dialog-footer: 'true'
+    block {
+      padding: '0px'
+      // No `align`: the buttons stretch to the row's height.
+      block {
+        padding: rowPadding
+        border-top: rowRule
+        background: 'transparent'
+        layout: horizontal, gap: 8px, justify: end, wrap: pinned
+        @children
       }
     }
   }
