@@ -4,7 +4,9 @@ component Snackbar(
   duration: number = 4000,
   actionLabel: text = "",
   // false: no ×, for a bar that only its action or its timer ends.
-  dismissible: boolean = true
+  dismissible: boolean = true,
+  // "start" | "center": where the bar sits on a screen wider than its 560px.
+  align: string = "start"
 ) {
   @state {
     showing: false
@@ -15,6 +17,7 @@ component Snackbar(
     // A button's touch box reaches past its glyph, so the bar's end padding is
     // smaller beside one: the × keeps its place, 16px from the edge.
     endPadding: dismissible || hasAction ? "6px" : "16px"
+    place: align == "center" ? "center" : "start"
   }
 
   @actions {
@@ -57,10 +60,13 @@ component Snackbar(
     block {
       visibility: showing == true
       padding-bottom: env(safe-area-inset-bottom)
+      layout: horizontal, justify: place
 
       // 2px around the 44px touch boxes: the bar is the 48px high it would be
       // around its text, and the message carries its own 12px.
       block {
+        grow: true
+        min-width: 0px
         max-width: 560px
         min-height: 48px
         padding-left: spacing.4

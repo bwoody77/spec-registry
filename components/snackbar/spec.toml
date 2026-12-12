@@ -1,6 +1,6 @@
 [package]
 name = "snackbar"
-version = "0.4.1"
+version = "0.4.2"
 category = "components"
 description = "Brief message bar at the bottom of the screen with optional action"
 license = "MIT"
