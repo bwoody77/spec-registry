@@ -543,7 +543,7 @@ component Select(options: array = [], value: string = "", highlight: string = ""
           visibility: searchable
           padding: spacing.2
           border-bottom: borders.default
-          TextInput(placeholder: "Search...", value: query) {
+          TextInput(placeholder: "Search...", ariaLabel: "Search", value: query) {
             on change(v): setQuery(v)
           }
         }
