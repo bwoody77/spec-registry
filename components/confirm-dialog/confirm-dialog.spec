@@ -44,8 +44,13 @@ component ConfirmDialog(open: boolean = false, title: text = "Confirm", message:
     }
   }
 
+  // IMMEDIATE (`open!:`): it must also run at construction with the value the
+  // caller passed. A plain watch fires on a CHANGE, so a dialog built with
+  // `open` already true (inside a `match` arm or a `visibility:` gate, or by a
+  // deep link) never opened, and its trigger then did nothing (spec#468).
+  // modal.spec and drawer.spec carry the same watch.
   @watch {
-    open: {
+    open!: {
       match open {
         true -> doOpen()
         _ -> doClose()
