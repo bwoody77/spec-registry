@@ -82,6 +82,12 @@ component RemovableChip(
     background: chipBg
     border: chipBorder
     layout: horizontal, gap: 4px, align: center
+    // Never wider than its row: a long label (an email address on a phone)
+    // is cut short with "…" and the ✕ stays on screen. min-width 0 lets the
+    // chip shrink below its content; the label shrinks, the ✕ does not (its
+    // min-width stays auto, the icon's own size). cf#57.
+    max-width: '100%'
+    min-width: 0px
 
     // A `match`: `clickable` is a prop, fixed per call site, so only the chosen
     // label is built, with no hidden second copy of it in the DOM (#2169).
@@ -97,9 +103,11 @@ component RemovableChip(
           background: 'transparent'
           border: 'none'
           cursor: labelCursor
+          min-width: 0px
+          overflow: 'hidden'
           on click: emit("pick", value)
           on hover { opacity: hoverOpacity }
-          text(label) { color: chipFg, style: type.label-sm-strong, white-space: 'nowrap' }
+          text(label) { color: chipFg, style: type.label-sm-strong, white-space: 'nowrap', min-width: 0px, overflow: 'hidden', text-overflow: 'ellipsis' }
         }
       }
       _ -> {
@@ -107,6 +115,9 @@ component RemovableChip(
           color: chipFg
           style: type.label-sm-strong
           white-space: 'nowrap'
+          min-width: 0px
+          overflow: 'hidden'
+          text-overflow: 'ellipsis'
         }
       }
     }
