@@ -2,16 +2,27 @@ component Snackbar(
   open: boolean = false,
   message: text = "",
   duration: number = 4000,
-  actionLabel: text = ""
+  actionLabel: text = "",
+  // false: no ×, for a bar that only its action or its timer ends.
+  dismissible: boolean = true
 ) {
   @state {
     showing: false
   }
 
+  @computed {
+    hasAction: actionLabel != ""
+    // A button's touch box reaches past its glyph, so the bar's end padding is
+    // smaller beside one: the × keeps its place, 16px from the edge.
+    endPadding: dismissible || hasAction ? "6px" : "16px"
+  }
+
   @actions {
     doOpen() {
       showing = true
-      delay("auto-close", duration) { doClose() }
+      if duration > 0 {
+        delay("auto-close", duration) { doClose() }
+      }
     }
     doClose() {
       showing = false
@@ -32,55 +43,89 @@ component Snackbar(
     }
   }
 
+  // The live region is always there and empty while the bar is hidden: one that
+  // appears together with its text is announced unreliably.
   block {
-    visibility: showing == true
+    role: "status"
+    aria-live: "polite"
     position: "fixed"
     bottom: 16px
     left: 16px
     right: 16px
     z-index: 1100
-    padding-bottom: env(safe-area-inset-bottom)
 
     block {
-      max-width: 560px
-      padding-x: spacing.4
-      padding-y: spacing.3
-      background: "rgb(30, 30, 30)"
-      border-radius: 8px
-      shadow: elevation.floating
-      layout: horizontal, align: center, gap: 12px
-      on swipe-right: doClose()
+      visibility: showing == true
+      padding-bottom: env(safe-area-inset-bottom)
 
-      text(message) {
-        grow: true
-        color: "white"
-        style: type.body-sm
-      }
-
+      // 2px around the 44px touch boxes: the bar is the 48px high it would be
+      // around its text, and the message carries its own 12px.
       block {
-        visibility: actionLabel != ""
-        cursor: "pointer"
-        on click: doAction()
+        max-width: 560px
+        min-height: 48px
+        padding-left: spacing.4
+        padding-right: endPadding
+        padding-y: 2px
+        background: "rgb(30, 30, 30)"
+        border-radius: 8px
+        shadow: elevation.floating
+        layout: horizontal, align: center, gap: 4px
+        on swipe-right: doClose()
 
-        text(actionLabel) {
-          color: semantic.accent
-          style: type.label-md-strong
-        }
-      }
-
-      block {
-        width: 24px
-        height: 24px
-        border-radius: 12px
-        cursor: "pointer"
-        layout: horizontal, align: center, justify: center
-        on click: doClose()
-        on hover {
-          background: "rgba(255, 255, 255, 0.1)"
+        block {
+          grow: true
+          min-width: 0px
+          padding-y: 10px
+          text(message) {
+            color: "white"
+            style: type.body-sm
+          }
         }
 
-        text("\u00D7") {
-          color: "rgba(255, 255, 255, 0.7)"
+        // White, not the theme's accent: the ground is this dark in every theme.
+        button {
+          visibility: hasAction
+          type: "button"
+          min-width: 44px
+          min-height: 44px
+          padding-x: 8px
+          padding-y: 0px
+          border: "none"
+          border-radius: 8px
+          background: "transparent"
+          cursor: "pointer"
+          layout: horizontal, align: center, justify: center
+          on click: doAction()
+          on hover {
+            background: "rgba(255, 255, 255, 0.1)"
+          }
+
+          text(actionLabel) {
+            color: "white"
+            style: type.label-md-strong
+          }
+        }
+
+        button {
+          visibility: dismissible
+          type: "button"
+          aria-label: "Close"
+          min-width: 44px
+          min-height: 44px
+          padding: 0px
+          border: "none"
+          border-radius: 22px
+          background: "transparent"
+          cursor: "pointer"
+          layout: horizontal, align: center, justify: center
+          on click: doClose()
+          on hover {
+            background: "rgba(255, 255, 255, 0.1)"
+          }
+
+          text("\u00D7") {
+            color: "rgba(255, 255, 255, 0.7)"
+          }
         }
       }
     }
