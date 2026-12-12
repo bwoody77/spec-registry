@@ -18,7 +18,10 @@ fn resolveSeries(type: string, series: list, yKey: string, color: string, colors
     })
   }
   let k = yKey ?? 'y'
-  return [{ key: k, label: k, color: color ?? _defaultColor(0), dashed: false }]
+  // Blank, not only null: the `color` prop's default is '', and a line with a
+  // blank stroke is not drawn at all (spec#484).
+  let c = color != null && color != '' ? color : _defaultColor(0)
+  return [{ key: k, label: k, color: c, dashed: false }]
 }
 
 // The legend's color for slice i, and it MUST agree with the arc.
