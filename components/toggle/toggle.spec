@@ -21,6 +21,9 @@
 // whole switch by hand to avoid both (2026-10-13); this is the prop that
 // makes that unnecessary. The label is still drawn when it is given.
 //
+// `label` defaults to empty since 0.7.2 (spec#460): with no default, a caller
+// that left it out drew the word "undefined" beside the switch.
+//
 // `appearance` (0.6.0): what the control looks like, never what it means.
 // Typed `string` since 0.6.1: a keyword, not copy, so `spec i18n extract`
 // leaves a call site's "check" out of its catalogs (Vector #1807).
@@ -46,7 +49,7 @@
 // 0.7.1 (Vector I-4311: a switch passed tint and still drew the token).
 // `fullWidth` stretches a check or chip across its parent.
 // Vector #1295.
-component Toggle(label: text, checked: boolean = false, disabled: boolean = false, ariaLabel: text = "", appearance: string = "switch", tint: string = "", fullWidth: boolean = false) {
+component Toggle(label: text = "", checked: boolean = false, disabled: boolean = false, ariaLabel: text = "", appearance: string = "switch", tint: string = "", fullWidth: boolean = false) {
   @computed {
     accessibleName: ariaLabel != "" ? ariaLabel : label
     hasLabel: label != ""
