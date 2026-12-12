@@ -1,4 +1,6 @@
-component List(items: array = [], selection: string = "none", selected: array = [], searchable: boolean = false, searchPlaceholder: text = "Search...", height: string = "") {
+// `searchLabel` is the search field's accessible name. The default says
+// "Search"; a page with two searchable Lists says which ("Search people").
+component List(items: array = [], selection: string = "none", selected: array = [], searchable: boolean = false, searchPlaceholder: text = "Search...", height: string = "", searchLabel: text = "Search") {
   @state {
     selectedIds: selected
     searchQuery: ""
@@ -40,7 +42,7 @@ component List(items: array = [], selection: string = "none", selected: array = 
       padding: spacing.2
       border-bottom: borders.default
 
-      TextInput(placeholder: searchPlaceholder, value: searchQuery) {
+      TextInput(placeholder: searchPlaceholder, ariaLabel: searchLabel, value: searchQuery) {
         on change(v): setSearch(v)
       }
     }

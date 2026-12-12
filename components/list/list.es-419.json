@@ -3,6 +3,10 @@
     "value": "No hay elementos",
     "draft": true
   },
+  "Search": {
+    "value": "Buscar",
+    "draft": true
+  },
   "Search...": {
     "value": "Buscar...",
     "draft": true
