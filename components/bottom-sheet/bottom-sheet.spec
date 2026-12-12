@@ -32,7 +32,11 @@ component BottomSheet(
   // told a screen-reader user nothing, so a call without one is a defect that
   // `scripts/check-spec-accessible-names.mjs` fails. iOS names its sheet the
   // same way (specSheetName, runtime-swift).
-  ariaLabel: text = ""
+  ariaLabel: text = "",
+  // The sheet is drawn on `semantic.surface` here and on Android whatever this
+  // is. iOS draws its own sheet as glass, which shows the page through it: true
+  // gives it the same solid surface, edge to edge (BottomSheetView).
+  solid: boolean = false
 ) {
   @state {
     showing: false
