@@ -48,8 +48,9 @@ component SegmentedControl(
     // ring at the track's edge.
     trackClip: solid ? 'visible' : 'clip'
     trackBg: solid ? semantic.surface : semantic.surface-hover
-    padY: size == "sm" ? 4 : 6
-    padX: size == "sm" ? 10 : 14
+    // Lengths, not bare numbers: the web drops a padding with no unit.
+    padY: size == "sm" ? 4px : 6px
+    padX: size == "sm" ? 10px : 14px
   }
 
   block {
@@ -86,8 +87,8 @@ component SegmentedControlItem(
   disabled: boolean = false,
   solid: boolean = false,
   size: string = "md",
-  padY: number = 6,
-  padX: number = 14
+  padY: string = "6px",
+  padX: string = "14px"
 ) {
   // Every active-conditional style is hoisted into @computed rather than
   // written as an inline ternary on a prop — inline ternaries on props do not
@@ -96,8 +97,6 @@ component SegmentedControlItem(
     bg:          active ? (solid ? semantic.interactive : semantic.surface) : 'transparent'
     fg:          active ? (solid ? semantic.on-interactive : semantic.text-primary) : (solid ? semantic.text-secondary : semantic.text-tertiary)
     // The solid track has no padding, so the segments are the whole tap target.
-    // They name their lengths in px: the raised padY / padX are bare numbers,
-    // which the web drops and the phones use.
     segY:        solid ? (size == "sm" ? 6px : 9px) : padY
     segX:        solid ? (size == "sm" ? 10px : 12px) : padX
     // 7px sits inside the track's 8px corner and its 1px border.
