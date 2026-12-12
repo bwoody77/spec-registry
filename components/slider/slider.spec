@@ -1,4 +1,8 @@
-component Slider(min: number = 0, max: number = 100, step: number = 1, value: number = 50, label: text = "", disabled: boolean = false) {
+// `ariaLabel` names the track when no visible `label` does, or when the name
+// must say more than the label. With neither the track has no name, and
+// scripts/check-spec-accessible-names.mjs reports the call site: a generic
+// "Slider" would hide the gap and say nothing the role does not.
+component Slider(min: number = 0, max: number = 100, step: number = 1, value: number = 50, label: text = "", disabled: boolean = false, ariaLabel: text = "") {
   @state {
     currentValue: 50
   }
@@ -14,6 +18,9 @@ component Slider(min: number = 0, max: number = 100, step: number = 1, value: nu
 
   @computed {
     displayValue: currentValue
+    // null, never "": bindAttr removes the attribute on null, and an empty
+    // aria-label is a real (empty) name.
+    trackName: ariaLabel != "" ? ariaLabel : (label != "" ? label : null)
   }
 
   @actions {
@@ -46,6 +53,7 @@ component Slider(min: number = 0, max: number = 100, step: number = 1, value: nu
     // read — a bare `on change(v)` hands the DOM EVENT, not the value (the
     // avatar-picker zoom bug, 2026-08-25; see ai-reference "Two-Way Binding").
     slider(currentValue) {
+      aria-label: trackName
       min: min
       max: max
       step: step
