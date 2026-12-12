@@ -403,7 +403,7 @@ component MultiSelect(options: array = [], values: array = [], placeholder: text
             visibility: searchable
             padding: spacing.2
             border-bottom: borders.default
-            TextInput(placeholder: "Search...", value: query) {
+            TextInput(placeholder: "Search...", ariaLabel: "Search", value: query) {
               on change(v): setQuery(v)
             }
           }
@@ -535,7 +535,7 @@ component MultiSelect(options: array = [], values: array = [], placeholder: text
         visibility: searchable
         padding: spacing.2
         border-bottom: borders.default
-        TextInput(placeholder: "Search...", value: query) {
+        TextInput(placeholder: "Search...", ariaLabel: "Search", value: query) {
           on change(v): setQuery(v)
         }
       }
