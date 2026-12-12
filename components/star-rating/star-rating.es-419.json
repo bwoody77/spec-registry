@@ -1,0 +1,9 @@
+{
+  "{n} stars": {
+    "value": {
+      "one": "{n} estrella",
+      "other": "{n} estrellas"
+    },
+    "draft": true
+  }
+}
