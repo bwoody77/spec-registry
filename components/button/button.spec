@@ -3,7 +3,7 @@
 // Renders the `button` primitive (compiler emits <button>). Accepts:
 //   label          text label (or aria-label when iconOnly is set)
 //   variant        primary | secondary | ghost | destructive | destructive-outline
-//                  | outline | link | warning
+//                  | outline | primary-outline | link | warning
 //   size           xs | sm | md | lg (sm: a 13px label, Vector #4714)
 //   shape          rect | pill
 //   disabled       disables interaction
@@ -74,6 +74,14 @@
 //   in the accent, without a second filled primary: Approve beside a ghost
 //   Decline on an owner's work order (Vector #7122). Default tokens only, as
 //   above.
+//
+// PRIMARY-OUTLINE IS THE PRIMARY, UNFILLED.
+//   `outline` with a full-strength edge: the 1px border is
+//   `semantic.interactive`, the color a primary fills with, not the pale
+//   `borders.interactive`. It is for the second of two main choices side by
+//   side, the same size and color as the filled primary beside it: "Join with
+//   a code" beside "New round" (spec#467). Label, icon, fill and wash are
+//   `outline`'s. Default tokens only, as above.
 //
 // Color tokens:
 //   The Button reads its colors from the app's `semantic.*` palette
@@ -246,6 +254,7 @@ component Button(
       variant == "destructive" ? semantic.on-destructive :
       variant == "destructive-outline" ? semantic.destructive :
       variant == "outline"     ? semantic.interactive-text :
+      variant == "primary-outline" ? semantic.interactive-text :
       variant == "warning"     ? semantic.warning-text :
       variant == "link"        ? semantic.interactive-text :
       semantic.on-interactive
@@ -267,10 +276,11 @@ component Button(
       variant == "link" ? 0 :
       (size == "xs" ? spacing.1 : (size == "sm" ? spacing.1 : (size == "lg" ? spacing.3 : token.btn-paddingV)))
 
-    // destructive-outline's border — built here because a `match` arm takes a
+    // The full-strength outline borders — built here because a `match` arm takes a
     // value, and this one is a concatenation (same shape as tabs.spec's
     // `'1px solid ' + semantic.border`).
     outlineBorder: "1px solid " + semantic.destructive
+    primaryOutlineBorder: "1px solid " + semantic.interactive
 
     // The label style. md and lg read type.label-md, xs type.label-sm. sm reads
     // the Button-only type.button-sm (13px on a 14px base, weight 500, line
@@ -289,6 +299,7 @@ component Button(
       "destructive" -> semantic.on-destructive,
       "destructive-outline" -> semantic.destructive,
       "outline" -> semantic.interactive-text,
+      "primary-outline" -> semantic.interactive-text,
       "warning" -> semantic.warning-text,
       "link" -> semantic.interactive-text,
       _ -> semantic.on-interactive
@@ -383,6 +394,7 @@ component Button(
         "destructive" -> semantic.destructive-hover,
         "destructive-outline" -> semantic.destructive-bg,
         "outline" -> semantic.interactive-bg,
+        "primary-outline" -> semantic.interactive-bg,
         "warning" -> semantic.warning-bg-strong,
         "link" -> "transparent",
         _ -> semantic.interactive-hover
@@ -394,6 +406,7 @@ component Button(
         "destructive" -> semantic.destructive,
         "destructive-outline" -> semantic.surface,
         "outline" -> semantic.surface,
+        "primary-outline" -> semantic.surface,
         "warning" -> semantic.warning-bg,
         "link" -> "transparent",
         _ -> semantic.interactive
@@ -403,6 +416,7 @@ component Button(
       "secondary" -> borders.default,
       "destructive-outline" -> outlineBorder,
       "outline"   -> borders.interactive,
+      "primary-outline" -> primaryOutlineBorder,
       "warning"   -> borders.warning,
       _ -> "none"
     }
@@ -415,6 +429,7 @@ component Button(
         "destructive" -> semantic.destructive-hover,
         "destructive-outline" -> semantic.destructive-bg,
         "outline" -> semantic.interactive-bg,
+        "primary-outline" -> semantic.interactive-bg,
         "warning" -> semantic.warning-bg-strong,
         "link" -> "transparent",
         _ -> semantic.interactive-hover
