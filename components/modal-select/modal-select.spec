@@ -218,7 +218,7 @@ component ModalSelect(
         visibility: showSearch
         data-modal-select: "search"
 
-        TextInput(placeholder: "Search", value: query) {
+        TextInput(placeholder: "Search", ariaLabel: "Search", value: query) {
           on change(v): { query = v }
         }
       }
