@@ -902,6 +902,9 @@ component DataGrid(
   // Backing for group / total rows. Empty = the platform's raised surface;
   // `semantic.surface-sunken` is not a platform token, so it cannot be assumed.
   groupBackground: string = "",
+  // The heading row's backing, for a theme whose tables have a tinted heading.
+  // Empty = the raised surface. The heading's words take the color around the grid.
+  headerBackground: string = "",
   // Row detail. `expandable: false` keeps 0.4.0 rendering exactly — no detail
   // row, no toggle. When true, a full-width `detail` slot renders beneath any
   // row whose `rowKeyField` value is in the expanded set, and clicking a row
@@ -1470,6 +1473,7 @@ component DataGrid(
     pinBg: pinBackground != "" ? pinBackground : semantic.surface
     gridBg: background != "" ? background : semantic.surface
     groupBg: groupBackground != "" ? groupBackground : semantic.surface-raised
+    headerBg: headerBackground != "" ? headerBackground : semantic.surface-raised
     stripeBg: stripeBackground != "" ? stripeBackground : semantic.surface
     pad: cellPadding != "" ? cellPadding : spacing.2
     // `pad`'s horizontal component, for the placeholder rows — see gridPadX.
@@ -2166,7 +2170,7 @@ component DataGrid(
         // filter row's contract for a conditional element.
         block {
           layout: horizontal
-          background: semantic.surface-raised
+          background: headerBg
           border-bottom: borders.strong
           position: headerPosition
           top: 0px
@@ -2207,7 +2211,7 @@ component DataGrid(
               position: "sticky"
               left: 0px
               z-index: 5
-              background: semantic.surface-raised
+              background: headerBg
               layout: vertical
               border-left: !columnRules && groupRules && seg._seg.label != '' && !seg._solo ? bracketRule : "none"
               border-right: !columnRules && groupRules && seg._seg.label != '' && !seg._solo ? bracketRule : "none"
