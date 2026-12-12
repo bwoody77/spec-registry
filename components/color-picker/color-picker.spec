@@ -12,12 +12,14 @@
 // Props:
 //   • value  — current color hex (e.g. "#1684ff"). Re-syncs if changed
 //              by the parent (via @watch).
-//   • name   — optional `name` attribute on the underlying input. Useful
-//              for screen readers and form submission.
+//   • name   — optional `name` attribute on the underlying input, for
+//              form submission. A screen reader does not read it.
+//   • ariaLabel — the input's accessible name: which color it sets ("Brand
+//              color"). Empty (the default) says "Color".
 //
 // Events:
 //   • change(hex)  — fired whenever the user picks a new color
-component ColorPicker(value: string = "#1684ff", name: string = "color") {
+component ColorPicker(value: string = "#1684ff", name: string = "color", ariaLabel: text = "") {
   @state {
     // Mirror of the `value` prop so the textInput two-way binding has a
     // writable target. @watch keeps this in sync when the parent
@@ -88,6 +90,7 @@ component ColorPicker(value: string = "#1684ff", name: string = "color") {
       textInput(localColor) {
         type: 'color'
         name: name
+        aria-label: ariaLabel != "" ? ariaLabel : "Color"
         width: 100%
         height: 100%
         opacity: 0
