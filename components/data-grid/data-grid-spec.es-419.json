@@ -19,6 +19,10 @@
     "value": "Expandir fila",
     "draft": true
   },
+  "Filter {column}": {
+    "value": "Filtrar {column}",
+    "draft": true
+  },
   "Filter...": {
     "value": "Filtrar...",
     "draft": true

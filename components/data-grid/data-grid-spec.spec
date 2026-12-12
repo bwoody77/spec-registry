@@ -510,6 +510,17 @@ fn gridFocusedRow(isWindowed: boolean, rendered: list, shown: list, start: numbe
   return rendered[rel]
 }
 
+// The accessible name of a column's filter: "Filter Status". The words are the
+// heading's own (header, else label, else key), and a blank one is skipped,
+// since a column may draw no heading text. Its placeholder says only
+// "Filter...", the same on every column.
+fn gridFilterName(col: map) -> string {
+  let column = col.key
+  if col.label != null && col.label != '' { column = col.label }
+  if col.header != null && col.header != '' { column = col.header }
+  return t("Filter {column}")
+}
+
 fn gridRowKind(row: map) -> string {
   if row._kind != null { return row._kind }
   return 'row'
@@ -2560,6 +2571,7 @@ component DataGrid(
                 block {
                   visibility: col._col.filterable == true && col._col.filter != "select"
                   textInput(filters.find(f => f.key == col._col.key) != null ? filters.find(f => f.key == col._col.key).value : "") {
+                    aria-label: gridFilterName(col._col)
                     placeholder: "Filter..."
                     border: borders.default
                     border-radius: radius.sm
@@ -2572,6 +2584,8 @@ component DataGrid(
                 // variant — a preset is a filter value, not a second mechanism.
                 block {
                   visibility: col._col.filterable == true && col._col.filter == "select"
+                  role: "group"
+                  aria-label: gridFilterName(col._col)
                   layout: horizontal, gap: spacing.1, align: center, wrap
                   // "All" is the reset, and carries the empty value so the
                   // active-option test is one comparison rather than a special case.
