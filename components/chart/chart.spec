@@ -18,7 +18,10 @@ fn resolveSeries(type: string, series: list, yKey: string, color: string, colors
     })
   }
   let k = yKey ?? 'y'
-  return [{ key: k, label: k, color: color ?? _defaultColor(0), dashed: false }]
+  // Blank, not only null: the `color` prop's default is '', and a line with a
+  // blank stroke is not drawn at all.
+  let c = color != null && color != '' ? color : _defaultColor(0)
+  return [{ key: k, label: k, color: c, dashed: false }]
 }
 
 // The legend's color for slice i, and it MUST agree with the arc.
@@ -63,6 +66,12 @@ component Chart(
   title: text = "",
   showLegend: boolean = true,
   showGrid: boolean = true,
+  // `false` takes away the axis labels, the baseline and the grid lines, and
+  // the margins that held them, so the line fills the box. With `showDots:
+  // false` too, a line chart is a bare sparkline (spec#467).
+  showAxes: boolean = true,
+  // `false` takes the point dots off a line or area.
+  showDots: boolean = true,
   showValues: boolean = false,
   yMin: number = null,
   yMax: number = null,
@@ -104,6 +113,8 @@ component Chart(
         labelKey: labelKey
         valueKey: valueKey
         showGrid: showGrid
+        showAxes: showAxes
+        showDots: showDots
         showValues: showValues
         yMin: yMin
         yMax: yMax

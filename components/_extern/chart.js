@@ -9,6 +9,9 @@ import { DEFAULT_COLORS, sliceColor } from './chart-utils.js';
 // Constants
 // ---------------------------------------------------------------------------
 const PAD = { top: 20, right: 20, bottom: 44, left: 52 };
+/** With no axes only the marks need room: half the 2px line, or a dot and its ring. */
+const BARE_PAD = { top: 2, right: 2, bottom: 2, left: 2 };
+const BARE_DOT_PAD = { top: 4, right: 4, bottom: 4, left: 4 };
 // ---------------------------------------------------------------------------
 // SVG helpers
 // ---------------------------------------------------------------------------
@@ -85,6 +88,8 @@ function renderChart(svg, props, W, H) {
 function renderCartesian(svg, props, data, W, H) {
     const xKey = props.xKey ?? 'x';
     const type = props.type;
+    const showAxes = props.showAxes !== false;
+    const showDots = props.showDots !== false;
     const showGrid = props.showGrid !== false;
     const fmtY = resolveFormatter(props.formatY, (v) => formatNum(Number(v)));
     const fmtX = resolveFormatter(props.formatX, (v) => String(v ?? ''));
@@ -103,44 +108,46 @@ function renderCartesian(svg, props, data, W, H) {
     const yMin = props.yMin != null ? props.yMin : Math.min(dataMin, 0);
     const yMax = props.yMax != null ? props.yMax : Math.max(dataMax, 0);
     const yRange = (yMax - yMin) || 1;
-    const pad = PAD;
+    const pad = showAxes ? PAD : showDots && type !== 'bar' ? BARE_DOT_PAD : BARE_PAD;
     const cW = W - pad.left - pad.right;
     const cH = H - pad.top - pad.bottom;
     const xScale = (i) => pad.left + (data.length <= 1 ? cW / 2 : (i / (data.length - 1)) * cW);
     const barW = data.length > 0 ? (cW / data.length) * 0.65 : 20;
     const barX = (i) => pad.left + (i / data.length) * cW + ((cW / data.length) - barW) / 2;
     const yScale = (v) => pad.top + cH - ((v - yMin) / yRange) * cH;
-    // Grid lines + Y labels
-    const gridCount = 4;
-    for (let i = 0; i <= gridCount; i++) {
-        const v = yMin + (yRange * i) / gridCount;
-        const y = yScale(v);
-        if (showGrid) {
-            const line = svgEl('line');
-            svgAttr(line, { x1: pad.left, x2: pad.left + cW, y1: y, y2: y, stroke: '#f3f4f6', 'stroke-width': 1 });
-            svg.appendChild(line);
+    if (showAxes) {
+        // Grid lines + Y labels
+        const gridCount = 4;
+        for (let i = 0; i <= gridCount; i++) {
+            const v = yMin + (yRange * i) / gridCount;
+            const y = yScale(v);
+            if (showGrid) {
+                const line = svgEl('line');
+                svgAttr(line, { x1: pad.left, x2: pad.left + cW, y1: y, y2: y, stroke: '#f3f4f6', 'stroke-width': 1 });
+                svg.appendChild(line);
+            }
+            const label = svgEl('text');
+            svgAttr(label, { x: pad.left - 6, y: y + 4, 'text-anchor': 'end', fill: '#6b7280', 'font-size': 11 });
+            label.textContent = fmtY(v, i);
+            svg.appendChild(label);
         }
-        const label = svgEl('text');
-        svgAttr(label, { x: pad.left - 6, y: y + 4, 'text-anchor': 'end', fill: '#6b7280', 'font-size': 11 });
-        label.textContent = fmtY(v, i);
-        svg.appendChild(label);
+        // X-axis baseline
+        const baseline = svgEl('line');
+        svgAttr(baseline, { x1: pad.left, x2: pad.left + cW, y1: pad.top + cH, y2: pad.top + cH, stroke: '#e5e7eb', 'stroke-width': 1 });
+        svg.appendChild(baseline);
+        // X-axis labels — skip to avoid crowding
+        const maxLabels = Math.floor(cW / 55);
+        const step = Math.max(1, Math.ceil(data.length / maxLabels));
+        data.forEach((d, i) => {
+            if (i % step !== 0 && i !== data.length - 1)
+                return;
+            const x = type === 'bar' ? barX(i) + barW / 2 : xScale(i);
+            const label = svgEl('text');
+            svgAttr(label, { x, y: pad.top + cH + 16, 'text-anchor': 'middle', fill: '#6b7280', 'font-size': 11 });
+            label.textContent = fmtX(d[xKey], i);
+            svg.appendChild(label);
+        });
     }
-    // X-axis baseline
-    const baseline = svgEl('line');
-    svgAttr(baseline, { x1: pad.left, x2: pad.left + cW, y1: pad.top + cH, y2: pad.top + cH, stroke: '#e5e7eb', 'stroke-width': 1 });
-    svg.appendChild(baseline);
-    // X-axis labels — skip to avoid crowding
-    const maxLabels = Math.floor(cW / 55);
-    const step = Math.max(1, Math.ceil(data.length / maxLabels));
-    data.forEach((d, i) => {
-        if (i % step !== 0 && i !== data.length - 1)
-            return;
-        const x = type === 'bar' ? barX(i) + barW / 2 : xScale(i);
-        const label = svgEl('text');
-        svgAttr(label, { x, y: pad.top + cH + 16, 'text-anchor': 'middle', fill: '#6b7280', 'font-size': 11 });
-        label.textContent = fmtX(d[xKey], i);
-        svg.appendChild(label);
-    });
     // Draw series
     for (const [si, s] of seriesList.entries()) {
         // Typed value array with null support for connectNulls handling
@@ -203,7 +210,11 @@ function renderCartesian(svg, props, data, W, H) {
             for (const seg of segments) {
                 if (seg.length === 0)
                     continue;
-                const ptStr = seg.map(([x, y]) => `${x},${y}`).join(' ');
+                let ptStr = seg.map(([x, y]) => `${x},${y}`).join(' ');
+                // A value with a gap on both sides has no line to be part of. With no
+                // dot either it would vanish, so a zero-length line draws its round cap.
+                if (!showDots && seg.length === 1)
+                    ptStr = `${ptStr} ${ptStr}`;
                 if (type === 'area') {
                     const bottom = yScale(Math.max(yMin, 0));
                     const areaStr = `${seg[0][0]},${bottom} ${ptStr} ${seg[seg.length - 1][0]},${bottom}`;
@@ -220,6 +231,8 @@ function renderCartesian(svg, props, data, W, H) {
                     lineAttrs['stroke-dasharray'] = '5,5';
                 svgAttr(line, lineAttrs);
                 svg.appendChild(line);
+                if (!showDots)
+                    continue;
                 // Dots
                 seg.forEach(([x, y, i]) => {
                     const circle = svgEl('circle');
