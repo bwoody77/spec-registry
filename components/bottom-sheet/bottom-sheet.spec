@@ -88,12 +88,21 @@ component BottomSheet(
   }
 
   @actions {
+    // Both guards are load-bearing because the watch below is IMMEDIATE: it
+    // runs once at construction, so whichever arm matches must be a no-op when
+    // the sheet is already in that state. Same shape as modal.spec.
     doOpen() {
+      if showing { return }
       showing = true
       snapIndex = initialSnap
       lockScroll()
     }
     doClose() {
+      // Without this, a sheet constructed CLOSED would emit a phantom `close`
+      // at mount and release the scroll lock a DIFFERENT, open dialog holds. It
+      // also stops the second `close` the caller's own `open = false` used to
+      // trigger after a drag, the scrim or Escape had already closed the sheet.
+      if !showing { return }
       showing = false
       dragging = false
       currentY = 0
@@ -123,8 +132,13 @@ component BottomSheet(
     }
   }
 
+  // IMMEDIATE (`open!:`): it must also run at construction with the value the
+  // caller passed. A plain watch fires on a CHANGE, so a sheet built with
+  // `open` already true (inside a `match` arm or a `visibility:` gate, or by a
+  // deep link) never opened, and its trigger then did nothing (spec#468).
+  // modal.spec and drawer.spec carry the same watch.
   @watch {
-    open: {
+    open!: {
       match open {
         true -> doOpen(),
         _ -> doClose()
