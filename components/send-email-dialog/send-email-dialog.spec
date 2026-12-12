@@ -37,9 +37,11 @@
 // It fills the form on the open edge, or when it arrives while open; a form
 // the person already typed in is never overwritten by a late answer.
 //
-// `greeting` and `links` are drawn around the message, read-only: what the
-// host adds to every copy whatever the message says (a greeting by name, the
-// links every copy carries).
+// `greeting` and `links` are drawn around the message: what the host adds to
+// every copy whatever the message says (a greeting by name, the buttons every
+// copy carries). Each link is a button, side by side (Vector #7301: as 20px
+// lines they were no target for a thumb, and did nothing), and emits its
+// place in the list as `link(i)`; the host opens what the email's would.
 //
 // `result` is the sent state: { title, sent: [person], notSent: [person+why] }.
 // The host builds it from its server's answer, so the words are its own.
@@ -50,7 +52,7 @@
 // can name the way out (the side action, drawn as a real button then).
 // Nobody on To but someone to Cc says `ccOnlyText`.
 //
-// Emits: close · send({ to: [id], cc: [id], subject, message }) · side
+// Emits: close · send({ to: [id], cc: [id], subject, message }) · side · link(i)
 
 // The pure parts. People are `{ id, name, email }`; a skipped person also
 // carries `why`, the sentence the host wrote for them.
@@ -626,13 +628,15 @@ component SendEmailDialog(
                       }
                       block {
                         visibility: hasLinks
-                        layout: vertical, gap: 2px
+                        // Side by side; one too long for that goes under the other.
+                        layout: horizontal, gap: 8px, wrap
                         data-testid: 'send-email-links'
-                        each links as l {
+                        each links as l, i {
                           block {
-                            layout: horizontal, gap: 6px, align: center
-                            Icon(name: 'link', size: 12, color: semantic.text-tertiary)
-                            text(l) { color: semantic.interactive-text, style: type.label-sm }
+                            // They share a phone's width; on a wider screen each keeps its own.
+                            grow: bleed
+                            min-width: 'max-content'
+                            Button(label: l, variant: 'secondary', fullWidth: true, touch: true) { on click: emit('link', i) }
                           }
                         }
                       }
