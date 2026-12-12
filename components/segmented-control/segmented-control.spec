@@ -24,6 +24,11 @@
 // an accessible name and each item carries `aria-pressed`, so the state is
 // announced rather than merely coloured.
 //
+// VARIANT: 'raised' (the default) lifts the chosen segment as a surface tab on a
+// tinted track. 'solid' fills it with the accent on a surface track, edge to
+// edge, for a choice that has to read at a glance or in sunlight (ParFlight,
+// discgolf#6).
+//
 // Hover uses opacity rather than `on hover { background: … }`: setting a
 // shorthand inside a hover block clobbers the longhand beneath it, which is the
 // white-on-white bug chip.spec documents.
@@ -33,9 +38,16 @@ component SegmentedControl(
   value: string = "",
   ariaLabel: text = "",
   disabled: boolean = false,
-  size: string = "md"
+  size: string = "md",
+  variant: string = "raised"
 ) {
   @computed {
+    solid: variant == "solid"
+    trackPad: solid ? 0px : 4px
+    // A rounded block clips by default, which would cut a solid segment's focus
+    // ring at the track's edge.
+    trackClip: solid ? 'visible' : 'clip'
+    trackBg: solid ? semantic.surface : semantic.surface-hover
     padY: size == "sm" ? 4 : 6
     padX: size == "sm" ? 10 : 14
   }
@@ -43,9 +55,10 @@ component SegmentedControl(
   block {
     role: "group"
     aria-label: ariaLabel
-    padding: 4px
+    padding: trackPad
     border-radius: 8px
-    background: semantic.surface-hover
+    background: trackBg
+    overflow: trackClip
     border: borders.default
     layout: horizontal, gap: 0px
 
@@ -54,6 +67,8 @@ component SegmentedControl(
         label: opt.label,
         active: opt.value == value,
         disabled: disabled,
+        solid: solid,
+        size: size,
         padY: padY,
         padX: padX
       ) {
@@ -69,6 +84,8 @@ component SegmentedControlItem(
   label: text,
   active: boolean = false,
   disabled: boolean = false,
+  solid: boolean = false,
+  size: string = "md",
   padY: number = 6,
   padX: number = 14
 ) {
@@ -76,18 +93,27 @@ component SegmentedControlItem(
   // written as an inline ternary on a prop — inline ternaries on props do not
   // re-evaluate reliably, which Vector's original notes as bug #0d.
   @computed {
-    bg:          active ? semantic.surface : 'transparent'
-    fg:          active ? semantic.text-primary : semantic.text-tertiary
-    chipShadow:  active ? '0 1px 2px rgba(14,22,38,0.06), 0 0 0 1px rgba(14,22,38,0.06)' : 'none'
+    bg:          active ? (solid ? semantic.interactive : semantic.surface) : 'transparent'
+    fg:          active ? (solid ? semantic.on-interactive : semantic.text-primary) : (solid ? semantic.text-secondary : semantic.text-tertiary)
+    // The solid track has no padding, so the segments are the whole tap target.
+    // They name their lengths in px: the raised padY / padX are bare numbers,
+    // which the web drops and the phones use.
+    segY:        solid ? (size == "sm" ? 6px : 9px) : padY
+    segX:        solid ? (size == "sm" ? 10px : 12px) : padX
+    // 7px sits inside the track's 8px corner and its 1px border.
+    corner:      solid ? 7px : 6px
+    chipShadow:  active && !solid ? '0 1px 2px rgba(14,22,38,0.06), 0 0 0 1px rgba(14,22,38,0.06)' : 'none'
     itemCursor:  disabled ? 'default' : 'pointer'
     itemOpacity: disabled ? 0.5 : 1
+    // The solid pick never fades: a touch browser can keep the hover on after a tap.
+    hoverOpacity: solid && (active || disabled) ? itemOpacity : 0.8
   }
 
   button {
     disabled: disabled
-    padding-y: padY
-    padding-x: padX
-    border-radius: 6px
+    padding-y: segY
+    padding-x: segX
+    border-radius: corner
     background: bg
     shadow: chipShadow
     border: 'none'
@@ -99,7 +125,7 @@ component SegmentedControlItem(
     opacity: itemOpacity
     layout: horizontal, align: center, justify: center
     on click(event): emit("click", event)
-    on hover { opacity: 0.8 }
+    on hover { opacity: hoverOpacity }
 
     text(label) {
       color: fg
