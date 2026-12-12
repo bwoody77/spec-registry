@@ -12,8 +12,11 @@
 //               Pass false when the caller supplies its own header — otherwise
 //               the dialog shows two. With chrome: false the children fill the
 //               dialog and own their padding.
-//   ariaLabel — accessible name. Defaults to `title`, then "Dialog". Set this
-//               when chrome is false, since there is no title to fall back on.
+//   ariaLabel — accessible name. Defaults to `title`, with no generic fallback
+//               (rule 59, spec#463): a call with neither is unnamed, and
+//               scripts/check-spec-accessible-names.mjs fails it. Set this
+//               when the caller draws its own header (chrome: false) and
+//               passes no title.
 //   fullBleed — the dialog fills the screen: no side margin, no rounded
 //               corners, full height. For a phone sheet whose content is a
 //               calendar, a picker, or a form long enough that a 95vw x 90dvh
@@ -51,9 +54,9 @@ component Modal(
   }
 
   @computed {
-    // A generic "Dialog" tells a screen-reader user nothing about which dialog
-    // they are in. Prefer the caller's label, then the visible title.
-    label: ariaLabel != "" ? ariaLabel : (title != "" ? title : t("Dialog"))
+    // The caller's label, else the visible title, else no name. A generic word
+    // tells a screen-reader user nothing about which dialog they are in.
+    label: ariaLabel != "" ? ariaLabel : title
 
     // Conditional styling is hoisted: an inline ternary on a prop is evaluated
     // once at mount and never re-read.
