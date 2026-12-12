@@ -1,3 +1,5 @@
+@extern { focusFormField } from "@spec/components/forms-focus.js"
+
 // SendEmailDialog — review an email before it goes: who gets it, who does
 // not and why, the subject and message (both editable), then Send, and a sent
 // state naming who it reached.
@@ -30,6 +32,8 @@
 // under their name in the picker.
 // `details` is what the host adds to every copy about its subject (a trip's
 // facts and legs, a statement's lines), drawn read-only under the message.
+// Under 640px the table becomes two lines a row (sedStackCells), and Message's
+// label goes on top so the box under it has the whole width (Vector #7301).
 // It fills the form on the open edge, or when it arrives while open; a form
 // the person already typed in is never overwritten by a late answer.
 //
@@ -130,6 +134,36 @@ fn sedTableCols(columns: any) -> string {
   return 'repeat(' + n + ', max-content)'
 }
 
+// On a phone a table of more than three columns is too wide, so each row
+// becomes two lines in a two-column grid (Vector #7301, Bryan's pick): the
+// first two values, then the rest with their column's name beside each. The
+// last column sits at the right end of the first line, because all the named
+// ones do not fit on the second. Cells in order, two a line; `top` is the gap
+// above a row after the first.
+fn sedStackCells(columns: any, rows: any) -> list {
+  let cols = isList(columns) ? columns : []
+  if cols.length < 4 || !isList(rows) { return [] }
+  let last = cols.length - 1
+  let rest = cols |> map((c, i) => { label: sedStr(c), at: i }) |> filter(c => c.at > 1 && c.at < last)
+  let named = rest.length % 2 == 0 ? rest : rest + [{ label: '', at: -1 }]
+  return rows
+    |> map((r, ri) => [
+         { key: 'r' + ri + 'a', label: '', text: sedCellAt(r, 0), endLabel: '', end: '', top: ri == 0 ? '0px' : '6px' },
+         { key: 'r' + ri + 'b', label: '', text: sedCellAt(r, 1), endLabel: sedStr(cols[last]), end: sedNamedValue(r, last), top: ri == 0 ? '0px' : '6px' }
+       ] + (named |> map(c => { key: 'r' + ri + 'c' + c.at, label: c.label, text: c.at < 0 ? '' : sedNamedValue(r, c.at), endLabel: '', end: '', top: '0px' })))
+    |> reduce((all, row) => all + row, [])
+}
+
+fn sedCellAt(row: any, i: number) -> string {
+  return isList(row) && i < row.length ? sedStr(row[i]) : ''
+}
+
+// A value beside its name is never blank: a name alone reads as a mistake.
+fn sedNamedValue(row: any, i: number) -> string {
+  let v = sedCellAt(row, i) |> trim()
+  return v == '' ? '—' : v
+}
+
 // What Send checks, on click (Send is never disabled to validate; only when
 // nobody at all can receive it). Each field's problem, or '' for none, and
 // `first`, the first problem, for the line beside the buttons.
@@ -197,7 +231,12 @@ component SendEmailDialog(
 
   @watch {
     open!: { if open { resetForm() } }
-    content: { if open && content != null && !touched { fillFrom(content) } }
+    content: {
+      if open {
+        if content == null { filled = false }
+        else { if !touched { fillFrom(content) } }
+      }
+    }
   }
 
   @computed {
@@ -253,6 +292,12 @@ component SendEmailDialog(
     // On iOS and Android `@viewport` is false, so this is true there, where
     // Modal is a native sheet that does not read it.
     bleed: !sm
+    // On a phone: two lines a row, when the table is too wide for one.
+    stackCells: bleed && details != null ? sedStackCells(details.columns, details.rows) : []
+    stacked: stackCells.length > 0
+    // Message's label: beside the box, or on its own line above it on a phone.
+    messageLabelWidth: bleed ? '100%' : '56px'
+    messageLabelPadding: bleed ? '0px' : '9px 0 0 0'
     // Full screen, the content fills the screen less the notch and home bar,
     // so a short dialog's footer still sits on the bottom edge. Spelled out,
     // not 100%: the full-bleed box has only a min and a max height, so a
@@ -278,6 +323,11 @@ component SendEmailDialog(
       ccIds = []
       subject = c.subject ?? ''
       message = c.message ?? ''
+      // The cursor goes to the Subject, at its first character: the trip or
+      // loan it names is at the front, and a long one would open on its tail.
+      // Here, not left to Modal's focus trap: the trap looks for a field for
+      // about 100ms, and `content` often arrives later. Once per open.
+      if !filled { focusFormField('send-email-subject', { scroll: 'none', caret: 'start' }) }
       filled = true
     }
     removeTo(id) {
@@ -487,6 +537,7 @@ component SendEmailDialog(
                     block {
                       grow: true
                       min-width: 0px
+                      data-field: 'send-email-subject'
                       FormField(ariaLabel: 'Subject', value: subject, field: 'subject', error: subjectErr != '', errorMessage: subjectErr) {
                         on input(v): setSubject(v)
                         on submit: send()
@@ -494,11 +545,12 @@ component SendEmailDialog(
                     }
                   }
 
+                  // Wraps only on a phone, where the label takes the whole line.
                   block {
-                    layout: horizontal, gap: 10px, align: start
+                    layout: horizontal, gap: '4px 10px', align: start, wrap
                     block {
-                      width: 56px
-                      padding: '9px 0 0 0'
+                      width: messageLabelWidth
+                      padding: messageLabelPadding
                       text('Message') { color: semantic.text-secondary, style: type.label-sm }
                     }
                     block {
@@ -529,17 +581,45 @@ component SendEmailDialog(
                             text(fa.value) { color: semantic.text-primary, style: type.label-sm }
                           }
                         }
-                        // The table scrolls sideways on a phone rather than crushing its columns.
-                        block {
-                          visibility: hasTable
-                          overflow: 'auto'
-                          block {
-                            layout: grid, columns: tableCols, gap: '2px 14px'
-                            each tableHead as c (c.key) {
-                              text(c.text) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+                        // One line a row; on a phone, two (sedStackCells). A
+                        // match, so only the one in use is in the page.
+                        match stacked {
+                          true -> {
+                            block {
+                              layout: grid, columns: 'max-content minmax(0, 1fr)', gap: '2px 8px'
+                              data-testid: 'send-email-rows'
+                              each stackCells as c (c.key) {
+                                block {
+                                  padding-top: c.top
+                                  layout: horizontal, gap: '0px 6px', justify: between, wrap
+                                  block {
+                                    layout: horizontal, gap: 4px
+                                    text(c.label) { visibility: c.label != '', color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+                                    text(c.text) { color: semantic.text-primary, style: type.label-sm, white-space: 'nowrap' }
+                                  }
+                                  block {
+                                    visibility: c.endLabel != ''
+                                    layout: horizontal, gap: 4px
+                                    text(c.endLabel) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+                                    text(c.end) { color: semantic.text-primary, style: type.label-sm, white-space: 'nowrap' }
+                                  }
+                                }
+                              }
                             }
-                            each tableCells as c (c.key) {
-                              text(c.text) { color: semantic.text-primary, style: type.label-sm, white-space: 'nowrap' }
+                          }
+                          _ -> {
+                            block {
+                              visibility: hasTable
+                              overflow: 'auto'
+                              block {
+                                layout: grid, columns: tableCols, gap: '2px 14px'
+                                each tableHead as c (c.key) {
+                                  text(c.text) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+                                }
+                                each tableCells as c (c.key) {
+                                  text(c.text) { color: semantic.text-primary, style: type.label-sm, white-space: 'nowrap' }
+                                }
+                              }
                             }
                           }
                         }

@@ -138,7 +138,61 @@ function prefersReducedMotion() {
 }
 export function focusFormField(fieldName, options) {
     const scroll = options?.scroll;
-    whenFieldReady(fieldName, (wrap) => focusResolvedField(wrap, scroll));
+    const caret = options?.caret;
+    whenFieldReady(fieldName, (wrap) => {
+        const control = focusResolvedField(wrap, scroll);
+        if (control && caret === 'start')
+            caretToStart(control);
+    });
+}
+// Signal writes reach the DOM on the next animation frame, so a caller that
+// fills the field and focuses it in one action has the value land AFTER this
+// ran, and landing puts the cursor back at its end. A few frames cover a value
+// that passes through a component or two on its way down.
+const CARET_FRAMES = 3;
+/**
+ * The cursor and the box's sideways scroll to the first character, and again if
+ * the value is filled in over the next few frames. Typing, or moving the cursor
+ * or the focus, ends it: from then on the cursor is the user's.
+ */
+function caretToStart(control) {
+    if (!(control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement))
+        return;
+    const place = () => {
+        try {
+            control.setSelectionRange(0, 0);
+        }
+        catch {
+            /* an input type with no text selection (number, date): nothing to place */
+        }
+        control.scrollLeft = 0;
+    };
+    place();
+    if (typeof requestAnimationFrame !== 'function')
+        return;
+    let value = control.value;
+    let left = CARET_FRAMES;
+    const USER = ['input', 'keydown', 'pointerdown', 'blur'];
+    const stop = () => {
+        left = 0;
+        for (const type of USER)
+            control.removeEventListener(type, stop);
+    };
+    for (const type of USER)
+        control.addEventListener(type, stop);
+    const look = () => {
+        if (left <= 0)
+            return;
+        if (control.value !== value) {
+            value = control.value;
+            place();
+        }
+        if (--left > 0)
+            requestAnimationFrame(look);
+        else
+            stop();
+    };
+    requestAnimationFrame(look);
 }
 function focusResolvedField(wrap, scroll) {
     if (scroll !== 'none') {
@@ -177,8 +231,9 @@ function focusResolvedField(wrap, scroll) {
                 /* no-op */
             }
         }
-        return;
+        return control;
     }
+    return null;
 }
 /**
  * True when the element or any ancestor is display:none / visibility:hidden.
