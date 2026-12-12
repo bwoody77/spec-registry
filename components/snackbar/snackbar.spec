@@ -6,7 +6,10 @@ component Snackbar(
   // false: no ×, for a bar that only its action or its timer ends.
   dismissible: boolean = true,
   // "start" | "center": where the bar sits on a screen wider than its 560px.
-  align: string = "start"
+  align: string = "start",
+  // Pixels to leave free under the bar's usual place: the height of an app's own
+  // tab bar, so the bar shows over the page and the tabs stay in reach.
+  above: number = 0
 ) {
   @state {
     showing: false
@@ -18,6 +21,7 @@ component Snackbar(
     // smaller beside one: the × keeps its place, 16px from the edge.
     endPadding: dismissible || hasAction ? "6px" : "16px"
     place: align == "center" ? "center" : "start"
+    edge: "{16 + above}px"
   }
 
   @actions {
@@ -52,7 +56,7 @@ component Snackbar(
     role: "status"
     aria-live: "polite"
     position: "fixed"
-    bottom: 16px
+    bottom: edge
     left: 16px
     right: 16px
     z-index: 1100
