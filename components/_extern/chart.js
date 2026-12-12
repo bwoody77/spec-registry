@@ -65,6 +65,11 @@ function resolveFormatter(f, fallback) {
     }
     return fallback;
 }
+/** A drawn label's width; with no text layout (a hidden chart, a test DOM) a guess from its length. */
+function textWidth(label) {
+    const measured = label.getComputedTextLength?.() ?? 0;
+    return measured > 0 ? measured : (label.textContent ?? '').length * 6;
+}
 // ---------------------------------------------------------------------------
 // Chart rendering
 // ---------------------------------------------------------------------------
@@ -115,6 +120,8 @@ function renderCartesian(svg, props, data, W, H) {
     const barW = data.length > 0 ? (cW / data.length) * 0.65 : 20;
     const barX = (i) => pad.left + (i / data.length) * cW + ((cW / data.length) - barW) / 2;
     const yScale = (v) => pad.top + cH - ((v - yMin) / yRange) * cH;
+    // A bar stays in the plot: it stands on zero, or on the domain's edge when zero is outside it.
+    const barY = (v) => yScale(Math.min(Math.max(v, Math.min(yMin, yMax)), Math.max(yMin, yMax)));
     if (showAxes) {
         // Grid lines + Y labels
         const gridCount = 4;
@@ -138,6 +145,7 @@ function renderCartesian(svg, props, data, W, H) {
         // X-axis labels — skip to avoid crowding
         const maxLabels = Math.floor(cW / 55);
         const step = Math.max(1, Math.ceil(data.length / maxLabels));
+        const drawn = [];
         data.forEach((d, i) => {
             if (i % step !== 0 && i !== data.length - 1)
                 return;
@@ -146,7 +154,14 @@ function renderCartesian(svg, props, data, W, H) {
             svgAttr(label, { x, y: pad.top + cH + 16, 'text-anchor': 'middle', fill: '#6b7280', 'font-size': 11 });
             label.textContent = fmtX(d[xKey], i);
             svg.appendChild(label);
+            drawn.push({ x, label });
         });
+        // The last is always drawn, so the one before it can sit closer than a step:
+        // it goes when the two would touch (runtime-android's chartXLabels, the same rule).
+        const [prev, last] = drawn.slice(-2);
+        if (last && last.x - prev.x < (textWidth(prev.label) + textWidth(last.label)) / 2 + 4) {
+            prev.label.remove();
+        }
     }
     // Draw series
     for (const [si, s] of seriesList.entries()) {
@@ -164,8 +179,8 @@ function renderCartesian(svg, props, data, W, H) {
                     return;
                 const x = barX(i) + (si * barW) / seriesList.length;
                 const w = barW / seriesList.length - 1;
-                const barTop = yScale(v);
-                const barBottom = yScale(0);
+                const barTop = barY(v);
+                const barBottom = barY(0);
                 const bH = Math.abs(barBottom - barTop);
                 const bY = Math.min(barTop, barBottom);
                 // Per-bar color from colorKey, fallback to series color
@@ -264,6 +279,8 @@ function renderPie(svg, props, data, W, H, isDonut) {
     data.forEach((d, i) => {
         const v = values[i];
         const sweep = (v / total) * 2 * Math.PI;
+        if (sweep <= 0)
+            return; // nothing to fill, and its outline would cut a seam in a whole circle
         // sliceColor(), the same function the legend uses. This read
         // `props.series?.[i]?.color ?? DEFAULT_COLORS[...]`, and resolveSeries()
         // returns [] for pie/donut — so the left side was always undefined and
@@ -276,7 +293,13 @@ function renderPie(svg, props, data, W, H, isDonut) {
         const y2 = cy + r * Math.sin(angle + sweep);
         const largeArc = sweep > Math.PI ? 1 : 0;
         let pathD;
-        if (isDonut) {
+        if (sweep > 2 * Math.PI - 1e-4) {
+            // The only slice: an arc from a point to itself draws nothing, so two halves.
+            // The donut's hole runs the other way round, which is what leaves it unfilled.
+            const circle = (cr, dir) => `M ${cx} ${cy - cr} A ${cr} ${cr} 0 1 ${dir} ${cx} ${cy + cr} A ${cr} ${cr} 0 1 ${dir} ${cx} ${cy - cr} Z`;
+            pathD = isDonut ? `${circle(r, 1)} ${circle(innerR, 0)}` : circle(r, 1);
+        }
+        else if (isDonut) {
             const ix1 = cx + innerR * Math.cos(angle);
             const iy1 = cy + innerR * Math.sin(angle);
             const ix2 = cx + innerR * Math.cos(angle + sweep);
