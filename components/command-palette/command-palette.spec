@@ -114,7 +114,7 @@ component CommandPalette(commands: array = [], open: boolean = false, placeholde
         padding: spacing.3
         border-bottom: borders.default
 
-        TextInput(placeholder: placeholder, value: query) {
+        TextInput(placeholder: placeholder, ariaLabel: "Search", value: query) {
           on change(v): setQuery(v)
           on keydown(e): onKey(e)
         }
