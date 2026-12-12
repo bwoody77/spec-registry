@@ -136,16 +136,21 @@ function prefersReducedMotion() {
         return false;
     }
 }
-export function focusFormField(fieldName) {
-    whenFieldReady(fieldName, (wrap) => focusResolvedField(wrap));
+export function focusFormField(fieldName, options) {
+    const scroll = options?.scroll;
+    whenFieldReady(fieldName, (wrap) => focusResolvedField(wrap, scroll));
 }
-function focusResolvedField(wrap) {
-    const reduce = prefersReducedMotion();
-    try {
-        wrap.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-    }
-    catch {
-        /* older engines: best-effort, no-op */
+function focusResolvedField(wrap, scroll) {
+    if (scroll !== 'none') {
+        try {
+            wrap.scrollIntoView({
+                behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                block: scroll === 'nearest' ? 'nearest' : 'center',
+            });
+        }
+        catch {
+            /* older engines: best-effort, no-op */
+        }
     }
     // Move focus to the control itself, so keyboard and screen-reader users land
     // ON the thing that needs fixing rather than merely near it.
