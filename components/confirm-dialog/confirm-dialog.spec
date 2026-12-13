@@ -1,4 +1,4 @@
-component ConfirmDialog(open: boolean = false, title: text = "Confirm", message: text = "", confirmLabel: text = "Confirm", cancelLabel: text = "Cancel", destructive: boolean = false, loading: boolean = false, loadingLabel: text = "", ariaLabel: text = "") {
+component ConfirmDialog(open: boolean = false, title: text = "Confirm", message: text = "", confirmLabel: text = "Confirm", cancelLabel: text = "Cancel", destructive: boolean = false, loading: boolean = false, loadingLabel: text = "", ariaLabel: text = "", largeButtons: boolean = false) {
   @state {
     showing: false
   }
@@ -13,6 +13,12 @@ component ConfirmDialog(open: boolean = false, title: text = "Confirm", message:
     // aria-busy makes that announcement say a request is running. Absent, not
     // "false", when idle (Button's aria-pressed idiom).
     busy: loading ? true : null
+    // `largeButtons` (I-9542): Cancel and the confirm share the row in two
+    // equal halves, each an lg Button that fills its half and, below 768px,
+    // takes taps in a 44px-tall box (Button's `touch`). Off, the row is the
+    // two md buttons at the right it has always been.
+    rowJustify: largeButtons ? "start" : "end"
+    buttonSize: largeButtons ? "lg" : "md"
   }
 
   @actions {
@@ -86,19 +92,25 @@ component ConfirmDialog(open: boolean = false, title: text = "Confirm", message:
         color: semantic.text-secondary
       }
 
-      // Actions
+      // Actions. Each button sits in a box that grows to an equal share of
+      // the row when `largeButtons` is on; off, the boxes are as wide as
+      // their buttons and the row packs them at the right.
       block {
-        layout: horizontal, justify: end, gap: spacing.2
+        layout: horizontal, justify: rowJustify, gap: spacing.2
         margin: spacing.2
 
-        Button(label: cancelLabel, variant: "secondary", disabled: loading) {
-          on click: cancel()
+        block {
+          grow: largeButtons
+          Button(label: cancelLabel, variant: "secondary", disabled: loading, size: buttonSize, fullWidth: largeButtons, touch: largeButtons) {
+            on click: cancel()
+          }
         }
 
         // Non-destructive confirm
         block {
           visibility: destructive == false
-          Button(label: confirmLabel, variant: "primary", loading: loading, loadingLabel: loadingLabel) {
+          grow: largeButtons
+          Button(label: confirmLabel, variant: "primary", loading: loading, loadingLabel: loadingLabel, size: buttonSize, fullWidth: largeButtons, touch: largeButtons) {
             on click: confirm()
           }
         }
@@ -106,7 +118,8 @@ component ConfirmDialog(open: boolean = false, title: text = "Confirm", message:
         // Destructive confirm
         block {
           visibility: destructive == true
-          Button(label: confirmLabel, variant: "destructive", loading: loading, loadingLabel: loadingLabel) {
+          grow: largeButtons
+          Button(label: confirmLabel, variant: "destructive", loading: loading, loadingLabel: loadingLabel, size: buttonSize, fullWidth: largeButtons, touch: largeButtons) {
             on click: confirm()
           }
         }
