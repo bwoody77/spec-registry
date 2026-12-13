@@ -19,8 +19,24 @@
     "value": "Cerrar",
     "draft": true
   },
+  "Copy for": {
+    "value": "Copia para",
+    "draft": true
+  },
   "Done": {
     "value": "Listo",
+    "draft": true
+  },
+  "Edit": {
+    "value": "Editar",
+    "draft": true
+  },
+  "Edit or preview": {
+    "value": "Editar o ver vista previa",
+    "draft": true
+  },
+  "Email preview": {
+    "value": "Vista previa del correo",
     "draft": true
   },
   "Emailed": {
@@ -35,12 +51,28 @@
     "value": "Escriba un asunto.",
     "draft": true
   },
+  "From": {
+    "value": "De",
+    "draft": true
+  },
+  "HTML": {
+    "value": "HTML",
+    "draft": true
+  },
+  "HTML or plain text": {
+    "value": "HTML o texto sin formato",
+    "draft": true
+  },
   "Keep the message under {messageMax} characters.": {
     "value": "El mensaje debe tener menos de {messageMax} caracteres.",
     "draft": true
   },
   "Keep the subject under {subjectMax} characters.": {
     "value": "El asunto debe tener menos de {subjectMax} caracteres.",
+    "draft": true
+  },
+  "Loading the preview…": {
+    "value": "Cargando la vista previa…",
     "draft": true
   },
   "Loading…": {
@@ -75,6 +107,14 @@
     "value": "Elija al menos una persona a quien enviarlo.",
     "draft": true
   },
+  "Plain text": {
+    "value": "Texto sin formato",
+    "draft": true
+  },
+  "Preview": {
+    "value": "Vista previa",
+    "draft": true
+  },
   "Remove {p.name}": {
     "value": "Quitar a {p.name}",
     "draft": true
@@ -95,8 +135,16 @@
     "value": "Asunto",
     "draft": true
   },
+  "The preview didn't load. You can still send.": {
+    "value": "La vista previa no se cargó. Aún puedes enviar.",
+    "draft": true
+  },
   "To": {
     "value": "Para",
+    "draft": true
+  },
+  "Try again": {
+    "value": "Intentar de nuevo",
     "draft": true
   }
 }

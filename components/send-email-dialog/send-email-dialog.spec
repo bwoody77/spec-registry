@@ -1,4 +1,5 @@
 @extern { focusFormField } from "@spec/components/forms-focus.js"
+@extern { canFrameHtml } from "@spec/components/html-frame.js"
 
 // SendEmailDialog — review an email before it goes: who gets it, who does
 // not and why, the subject and message (both editable), then Send, and a sent
@@ -43,6 +44,24 @@
 // lines they were no target for a thumb, and did nothing), and emits its
 // place in the list as `link(i)`; the host opens what the email's would.
 //
+// `added` names, under the message, what the email adds by itself, so the
+// sender knows without opening the preview: { button?, text? } (a Pay online
+// button, who is paid).
+//
+// PREVIEW (avento-apps#271). With `canPreview`, the title row has two tabs,
+// Edit and Preview, and Send works from either. Opening Preview emits
+// `preview({ ask, to, cc, subject, message, copyFor })`: the host has its server
+// render the finished email from exactly that, with the code its send uses, and
+// answers in the `preview` prop with the SAME `ask`:
+//   { ask, html, text }   or   { ask, failed: true }
+// An answer with another `ask` is a late one for words since changed, and is not
+// shown. Nothing is asked again while nothing changed. What Send would refuse (no
+// subject) is said there in place of a preview. `delivery: 'separate'` (each
+// person gets their own copy) adds "Copy for", and `copyFor` is the id picked,
+// the first person on To to begin with; on 'shared' everyone gets the same email
+// and `copyFor` is still that first person. The web shows the HTML or the plain
+// text; iOS and Android, with no frame for HTML, the plain text.
+//
 // `result` is the sent state: { title, sent: [person], notSent: [person+why] }.
 // The host builds it from its server's answer, so the words are its own.
 //
@@ -53,6 +72,7 @@
 // Nobody on To but someone to Cc says `ccOnlyText`.
 //
 // Emits: close · send({ to: [id], cc: [id], subject, message }) · side · link(i)
+//   · preview({ ask, to, cc, subject, message, copyFor })
 
 // The pure parts. People are `{ id, name, email }`; a skipped person also
 // carries `why`, the sentence the host wrote for them.
@@ -166,6 +186,35 @@ fn sedNamedValue(row: any, i: number) -> string {
   return v == '' ? '—' : v
 }
 
+// The preview's "To" and "Cc" lines: addresses, as the email carries them.
+fn sedAddresses(people: any) -> string {
+  if !isList(people) { return '' }
+  return people |> map(p => sedStr(p.email) |> trim()) |> filter(e => e != '') |> join(', ')
+}
+
+// The person whose copy shows: the one picked, while still on the email, else
+// the first on To (or Cc).
+fn sedCopyId(people: any, wanted: string) -> string {
+  if !isList(people) || people.length == 0 { return '' }
+  if people |> some(p => p.id == wanted) { return wanted }
+  return people[0].id
+}
+
+// What the preview was asked for, to tell whether anything changed since.
+fn sedAskKey(toIds: any, ccIds: any, subject: string, message: string, copyId: string) -> string {
+  return (toIds |> join(',')) + '|' + (ccIds |> join(',')) + '|' + copyId + '|' + subject + '|' + message
+}
+
+// The lines above the previewed email. A blank one is left out.
+fn sedHeadLines(sender: string, toLine: string, ccLine: string, subject: string) -> list {
+  return [
+    { key: 'from', label: t('From'), text: sender, strong: false },
+    { key: 'to', label: t('To'), text: toLine, strong: false },
+    { key: 'cc', label: t('Cc'), text: ccLine, strong: false },
+    { key: 'subject', label: t('Subject'), text: subject, strong: true }
+  ] |> filter(l => l.text != '')
+}
+
 // What Send checks, on click (Send is never disabled to validate; only when
 // nobody at all can receive it). Each field's problem, or '' for none, and
 // `first`, the first problem, for the line beside the buttons.
@@ -189,6 +238,15 @@ component SendEmailDialog(
   links: list = [],
   // A line under the message ('' none).
   note: text = '',
+  // What the email adds by itself: { button?, text? } (null none).
+  added: map = null,
+  // The Preview tab, and the host's answer to `preview` (see the header).
+  canPreview: boolean = false,
+  preview: map = null,
+  // Who the email comes from, for the preview's From line ('' no line).
+  sender: text = '',
+  // 'separate': each person gets their own copy. 'shared': one email to all.
+  delivery: string = 'shared',
   // A footer action on the left ('' none), such as a Preview PDF.
   sideLabel: text = '',
   sideIcon: string = '',
@@ -222,6 +280,12 @@ component SendEmailDialog(
     filled: false
     touched: false
     showErrors: false
+    // The Preview tab: 'edit' | 'preview', whose copy was picked, the number of
+    // the last ask and what it asked for.
+    tab: 'edit'
+    copyFor: ''
+    ask: 0
+    askedFor: ''
     // True for one tick after a refused Escape / backdrop click (modalClosed).
     bouncing: false
     // The footer's end-of-content marker (see the footer below), one per mount.
@@ -277,6 +341,21 @@ component SendEmailDialog(
     toBorder: toErr != '' ? ('1px solid ' + semantic.destructive) : borders.strong
     subjectErr: showErrors ? check.subject : ''
     messageErr: showErrors ? check.message : ''
+    hasAdded: added != null
+    addedButton: added != null ? sedStr(added.button) : ''
+    addedText: added != null ? sedStr(added.text) : ''
+    showTabs: canPreview && phase == 'compose' && !nobody
+    previewing: showTabs && tab == 'preview'
+    tabOptions: [{ value: 'edit', label: t('Edit') }, { value: 'preview', label: t('Preview') }]
+    separate: delivery == 'separate'
+    onEmail: toPeople + ccPeople
+    copyId: sedCopyId(onEmail, copyFor)
+    copyChoices: onEmail |> map(p => { value: p.id, label: sedStr(p.name) != '' ? sedStr(p.name) : sedStr(p.email) })
+    previewTo: separate ? sedAddresses(sedPick(onEmail, [copyId])) : sedAddresses(toPeople)
+    headLines: sedHeadLines(sender, previewTo, separate ? '' : sedAddresses(ccPeople), subject |> trim())
+    // Only the answer to the last ask counts.
+    answered: preview != null && preview.ask == ask
+    previewState: check.first != '' ? 'blocked' : (!answered ? 'loading' : (preview.failed == true ? 'failed' : 'ready'))
     hasGreeting: greeting != ''
     hasLinks: isList(links) && links.length > 0
     hasNote: note != ''
@@ -318,6 +397,9 @@ component SendEmailDialog(
       filled = false
       touched = false
       showErrors = false
+      tab = 'edit'
+      copyFor = ''
+      askedFor = ''
       if content != null { fillFrom(content) }
     }
     fillFrom(c) {
@@ -371,9 +453,33 @@ component SendEmailDialog(
       emit("close")
     }
     side() { emit("side") }
+    showTab(v) {
+      tab = v
+      if v == 'preview' { askPreview(copyId) }
+    }
+    // The finished email for what is typed right now, unless it is on screen.
+    askPreview(id) {
+      if check.first != '' { return }
+      let wanted = sedAskKey(toIds, ccIds, subject |> trim(), message |> trim(), id)
+      if wanted == askedFor { return }
+      let n = ask + 1
+      askedFor = wanted
+      ask = n
+      emit("preview", { ask: n, to: toIds, cc: ccIds, subject: subject |> trim(), message: message |> trim(), copyFor: id })
+    }
+    pickCopy(id) {
+      copyFor = id
+      askPreview(id)
+    }
+    retryPreview() {
+      askedFor = ''
+      askPreview(copyId)
+    }
     send() {
       if !canSend { return }
       if check.first != '' {
+        // The fields to fix are on the Edit tab.
+        tab = 'edit'
         // Off first, so the same refusal twice is said twice (Vector #987).
         showErrors = false
         showErrors = true
@@ -406,6 +512,11 @@ component SendEmailDialog(
               grow: true
               text(heading) { color: semantic.text-primary, style: type.heading-sm, letter-spacing: '-0.01em' }
             }
+            block {
+              visibility: showTabs
+              data-testid: 'send-email-tabs'
+              SegmentedControl(options: tabOptions, value: tab, ariaLabel: 'Edit or preview', size: 'sm') { on change(v): showTab(v) }
+            }
             Button(label: 'Close', iconOnly: 'x', variant: 'ghost', size: 'sm', disabled: sending) { on click: close() }
           }
 
@@ -421,9 +532,31 @@ component SendEmailDialog(
             // The host empties loadError as each load starts, so a repeat is spoken.
             ErrorBox(message: loadError, name: 'load', compact: true)
 
+            match previewing {
+              true -> {
+                SendEmailPreview(
+                  state: previewState,
+                  problem: check.first,
+                  headLines: headLines,
+                  pickCopy: separate,
+                  copyChoices: copyChoices,
+                  copyId: copyId,
+                  html: answered ? sedStr(preview.html) : '',
+                  plain: answered ? sedStr(preview.text) : '',
+                  sendError: sendError
+                ) {
+                  on copy(v): pickCopy(v)
+                  on retry: retryPreview()
+                }
+              }
+              _ -> {}
+            }
+
             match phase {
               'compose' -> {
+                // Hidden, not removed, under the preview: it keeps what was typed.
                 block {
+                  visibility: !previewing
                   layout: vertical, gap: 12px
 
                   block {
@@ -565,6 +698,23 @@ component SendEmailDialog(
                       }
                       FormField(ariaLabel: 'Message', inputType: 'textarea', value: message, field: 'message', error: messageErr != '', errorMessage: messageErr) {
                         on input(v): setMessage(v)
+                      }
+                      // What the email adds by itself. The button is a picture of the
+                      // email's, not one to press.
+                      block {
+                        visibility: hasAdded
+                        layout: horizontal, gap: '4px 10px', align: center, wrap
+                        padding: '2px 0 2px 10px'
+                        border-left: borders.strong
+                        data-testid: 'send-email-added'
+                        block {
+                          visibility: addedButton != ''
+                          border: borders.strong
+                          border-radius: 6px
+                          padding: '2px 10px'
+                          text(addedButton) { color: semantic.text-primary, style: type.label-sm-strong }
+                        }
+                        text(addedText) { color: semantic.text-secondary, style: type.body-sm }
                       }
                       // What every copy says about its subject, read-only.
                       block {
@@ -715,6 +865,107 @@ component SendEmailDialog(
         }
       }
     }
+  }
+}
+
+// SendEmailDialog's Preview tab: the finished email as the server rendered it,
+// under the lines a reader sees above it. Drawn only while the tab is open.
+component SendEmailPreview(
+  // 'loading' | 'ready' | 'failed' | 'blocked' (Send would refuse it: `problem`)
+  state: string = 'loading',
+  problem: text = '',
+  // [{ key, label, text, strong }]
+  headLines: list = [],
+  pickCopy: boolean = false,
+  // [{ value, label }], and the id showing
+  copyChoices: list = [],
+  copyId: string = '',
+  html: string = '',
+  plain: string = '',
+  sendError: text = ''
+) {
+  @state { part: 'html' }
+
+  @computed {
+    // iOS and Android have no frame for HTML: the plain text, and no switch.
+    framed: canFrameHtml()
+    partOptions: [{ value: 'html', label: t('HTML') }, { value: 'text', label: t('Plain text') }]
+    showCopy: pickCopy && copyChoices.length > 0
+    body: state != 'ready' ? state : (framed && part == 'html' ? 'html' : 'text')
+  }
+
+  block {
+    layout: vertical, gap: 10px
+    data-testid: 'send-email-preview'
+
+    block {
+      layout: horizontal, gap: 8px, align: center, justify: between, wrap
+      block {
+        visibility: showCopy
+        layout: horizontal, gap: 8px, align: center
+        text('Copy for') { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
+        Select(options: copyChoices, value: copyId, ariaLabel: 'Copy for', size: 'sm', testId: 'send-email-copy-for') { on change(v): emit("copy", v) }
+      }
+      block { grow: true }
+      block {
+        visibility: framed
+        data-testid: 'send-email-part'
+        SegmentedControl(options: partOptions, value: part, ariaLabel: 'HTML or plain text', size: 'sm') { on change(v): { part = v } }
+      }
+    }
+
+    block {
+      layout: grid, columns: '56px minmax(0, 1fr)', gap: '3px 10px'
+      data-testid: 'send-email-heads'
+      each headLines as l (l.key) {
+        text(l.label) { color: semantic.text-secondary, style: type.body-sm, line-height: '20px' }
+        text(l.text) { color: semantic.text-primary, style: l.strong ? type.body-sm-strong : type.body-sm, line-height: '20px', overflow-wrap: 'anywhere' }
+      }
+    }
+
+    match body {
+      'html' -> {
+        // White in every theme: the email's own page.
+        block {
+          border: borders.default
+          border-radius: 8px
+          padding: '18px 20px'
+          background: '#ffffff'
+          data-testid: 'send-email-html'
+          HtmlFrame(html: html, label: 'Email preview')
+        }
+      }
+      'text' -> {
+        block {
+          border: borders.default
+          border-radius: 8px
+          padding: '14px 16px'
+          background: semantic.surface
+          data-testid: 'send-email-text'
+          text(plain) { color: semantic.text-primary, style: type.body-sm, font-family: 'ui-monospace, Consolas, monospace', white-space: 'pre-wrap', overflow-wrap: 'anywhere' }
+        }
+      }
+      _ -> {
+        block {
+          border: borders.default
+          border-radius: 8px
+          min-height: 150px
+          padding: 16px
+          layout: vertical, gap: 10px, align: center, justify: center
+          text('Loading the preview…') { visibility: body == 'loading', color: semantic.text-tertiary, style: type.body-sm }
+          text(problem) { visibility: body == 'blocked', color: semantic.text-secondary, style: type.body-sm }
+          block {
+            visibility: body == 'failed'
+            layout: vertical, gap: 10px, align: center
+            ErrorLine(message: body == 'failed' ? t("The preview didn't load. You can still send.") : '', name: 'send-email-preview')
+            Button(label: 'Try again', variant: 'secondary', size: 'sm') { on click: emit("retry") }
+          }
+        }
+      }
+    }
+
+    // The same refusal the Edit tab shows: Send works from here too.
+    ErrorBox(message: sendError, name: 'send-email-preview-error', compact: true)
   }
 }
 
