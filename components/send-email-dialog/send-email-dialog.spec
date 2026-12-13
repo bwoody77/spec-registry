@@ -1689,24 +1689,26 @@ component SendEmailFiles(
           block {
             layout: horizontal, gap: 8px, align: center
             min-width: 0px
+            max-width: '100%'
             padding: '4px 6px 4px 10px'
             border: borders.default
             border-radius: 8px
             background: chipBg
             data-testid: 'send-email-file'
             Icon(name: 'file-text', size: 16, color: semantic.text-tertiary)
-            text(sedStr(f.filename)) { color: semantic.text-primary, style: type.body-sm, overflow-wrap: 'anywhere' }
+            // One line: a long name is cut short with an ellipsis, never broken.
+            text(sedStr(f.filename)) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap', text-overflow: 'ellipsis', overflow: 'hidden' }
             text(sedFileSize(f.size_bytes)) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
-            Button(label: 'Open', variant: 'link', size: 'sm', ariaLabel: "Open {f.filename}") { on click: emit("open", i) }
+            Button(label: 'Open', variant: 'link', size: 'sm', ariaLabel: "Open {f.filename}", touch: true) { on click: emit("open", i) }
             block {
               visibility: editable
-              Button(label: "Remove {f.filename}", iconOnly: 'x', variant: 'ghost', size: 'xs', disabled: disabled) { on click: emit("remove", i) }
+              Button(label: "Remove {f.filename}", iconOnly: 'x', variant: 'ghost', size: 'xs', disabled: disabled, touch: true) { on click: emit("remove", i) }
             }
           }
         }
         block {
           visibility: editable
-          Button(label: 'Attach a file', variant: 'link', size: 'sm', iconLeft: 'paperclip', disabled: disabled) { on click: emit("attach") }
+          Button(label: 'Attach a file', variant: 'link', size: 'sm', iconLeft: 'paperclip', disabled: disabled, touch: true) { on click: emit("attach") }
         }
       }
       ErrorLine(message: error, name: 'send-email-files', size: 'caption')
