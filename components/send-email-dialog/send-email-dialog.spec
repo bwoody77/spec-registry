@@ -1378,7 +1378,7 @@ component SendEmailDialog(
 
                   block {
                     visibility: showFiles
-                    SendEmailFiles(files: files, mode: filesMode, error: fileErr, labelWidth: labelWidth, background: detailsBg, disabled: sending) {
+                    SendEmailFiles(files: files, mode: filesMode, error: fileErr, labelWidth: labelWidth, background: detailsBg, disabled: sending, compact: bleed) {
                       on open(i): openFile(i)
                       on remove(i): removeFile(i)
                       on attach: attachFile()
@@ -1654,7 +1654,7 @@ component SendEmailResendButton(row: map = null) {
   }
 }
 
-// The email's files: a chip each with its name, size, Open and Remove, then
+// The email's files: a chip each with its name, size (not on a phone), Open and Remove, then
 // Attach a file. Locked, the chips have no Remove and there is no Attach.
 // Emits open(i) · remove(i) · attach. `error` is the files' problem, under
 // them, and `data-field` lets a Send check mark and focus them.
@@ -1664,7 +1664,10 @@ component SendEmailFiles(
   error: text = '',
   labelWidth: string = '56px',
   background: string = '',
-  disabled: boolean = false
+  disabled: boolean = false,
+  // A phone: the chip leaves out the size, so the name has the row (as the
+  // approved mockup's phone state draws it).
+  compact: boolean = false
 ) {
   @computed {
     editable: mode == 'edit'
@@ -1698,7 +1701,10 @@ component SendEmailFiles(
             Icon(name: 'file-text', size: 16, color: semantic.text-tertiary)
             // One line: a long name is cut short with an ellipsis, never broken.
             text(sedStr(f.filename)) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap', text-overflow: 'ellipsis', overflow: 'hidden' }
-            text(sedFileSize(f.size_bytes)) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+            block {
+              visibility: !compact
+              text(sedFileSize(f.size_bytes)) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+            }
             Button(label: 'Open', variant: 'link', size: 'sm', ariaLabel: "Open {f.filename}", touch: true) { on click: emit("open", i) }
             block {
               visibility: editable
