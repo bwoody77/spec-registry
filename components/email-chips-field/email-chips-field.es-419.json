@@ -1,0 +1,22 @@
+{
+  "Add an address…": {
+    "value": "Agregar una dirección…",
+    "draft": true
+  },
+  "Add another…": {
+    "value": "Agregar otra…",
+    "draft": true
+  },
+  "Email addresses": {
+    "value": "Direcciones de correo",
+    "draft": true
+  },
+  "No more than {max} addresses on this line.": {
+    "value": "No más de {max} direcciones en esta línea.",
+    "draft": true
+  },
+  "Remove {emailPersonLabel(p)}": {
+    "value": "Quitar {emailPersonLabel(p)}",
+    "draft": true
+  }
+}

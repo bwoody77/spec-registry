@@ -1,0 +1,13 @@
+[package]
+name = "email-chips-field"
+version = "0.1.0"
+category = "components"
+description = "EmailChipsField: a list of people to email, one chip each, picked from the app's suggestions or typed as an address; and its fns emailChipsPendingError and emailChipsWithPending for a page's Save check"
+license = "MIT"
+
+[compatibility]
+spec = ">=0.1.0"
+
+[source]
+origin = "@spec/components"
+file = "email-chips-field.spec"
