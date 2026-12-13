@@ -77,8 +77,27 @@
 // and `copyFor` is still that first person. The web shows the HTML or the plain
 // text; iOS and Android, with no frame for HTML, the plain text.
 //
-// `result` is the sent state: { title, sent: [person], notSent: [person+why] }.
-// The host builds it from its server's answer, so the words are its own.
+// `result` is the sent state, in one of two forms:
+//   { title, sent: [person], notSent: [person+why] } — two lists, "Emailed"
+//     and "Not emailed", in the host's own words (cf's, with no receipts);
+//   { title, messages: [message] } — the receipt list (avento-apps#296, design
+//     3.6 of avento-apps docs/decisions/2026-12-12-email-capability-design.md),
+//     each message as the email capability's `GET /email/messages/:id` answers:
+//     { id, receipts: [{ id, line, name, email, state, reason, at }] }, `state`
+//     'sending' | 'delivered' | 'bounced' | 'complained' | 'failed'.
+// The receipt list is one row per address: its line, the address and Sending…,
+// Delivered 3:42 PM (the viewer's clock), Bounced: <reason>, Marked as spam or
+// Not sent: <reason>, `title` in the title bar. Which state may replace which
+// is the server's (the capability's recorder); the dialog shows what it is given.
+// Bounced and Not sent rows offer Resend…, which emits `resend(receipt)` and
+// brings the form back with only that address on To (Cc and Bcc empty) and
+// nothing else changed: the subject and message as sent (Cancel goes back to
+// the list). Its Send is an ordinary
+// `send`: the host sends a new message and answers with `messages` holding the
+// earlier ones and the new one, which then has its own row (an answer with no
+// new message, a refresh's, leaves the form open). While the list is
+// open the dialog emits `refresh(messageIds)` every `refreshMs` (5000; 0
+// never): the host reads each message again and answers with a new `result`.
 //
 // Send is never disabled to check the fields: a click checks them and says
 // what is wrong. It IS disabled when nobody at all can receive the email (no
@@ -88,6 +107,7 @@
 //
 // Emits: close · send({ to: [id], cc: [id], subject, message }) · side · link(i)
 //   · preview({ ask, to, cc, subject, message, copyFor }) · suggest(text)
+//   · resend(receipt) · refresh(messageIds)
 // When `addresses` is 'typed', send is { to, cc, bcc, subject, message }, each
 // line [{ email, name?, userId? }], and so is preview, its `copyFor` an address.
 
@@ -263,6 +283,99 @@ fn sedHeadLines(sender: string, toLine: string, ccLine: string, bccLine: string,
   ] |> filter(l => l.text != '')
 }
 
+// ── The receipt list (avento-apps#296, design 3.6) ──────────────────────────
+
+fn sedNum(v: any) -> number {
+  let s = sedStr(v)
+  return s == '' ? 0 : parseInt(s, 10)
+}
+
+// An offset written after an ISO time ('Z', '+02:00', '-0500'), in minutes east.
+fn sedZoneMin(z: string) -> number {
+  if z == '' || z == 'Z' { return 0 }
+  let digits = regexReplace(z, '[^0-9]', '')
+  let mins = sedNum(digits |> slice(0, 2)) * 60 + sedNum(digits |> slice(2, 4))
+  return (z |> slice(0, 1)) == '-' ? 0 - mins : mins
+}
+
+// An instant as epoch milliseconds: an ISO time, in UTC ('Z' or nothing) or
+// with an offset, or a number already. Anything else is null. Days since 1970
+// by Howard Hinnant's days-from-civil, so every target agrees with no Date.
+fn sedIsoMs(v: any) -> any {
+  if v == null { return null }
+  if typeOf(v) == 'number' { return v }
+  let m = regexMatch(sedStr(v) |> trim(), '^([0-9]{4})-([0-9]{2})-([0-9]{2})[T ]([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?(?:[.]([0-9]+))?(Z|[+-][0-9]{2}:?[0-9]{2})?$')
+  if m == null { return null }
+  let mo = sedNum(m[2])
+  let y = mo <= 2 ? sedNum(m[1]) - 1 : sedNum(m[1])
+  let era = floor(y / 400)
+  let yoe = y - era * 400
+  let doy = floor((153 * ((mo + 9) % 12) + 2) / 5) + sedNum(m[3]) - 1
+  let days = era * 146097 + yoe * 365 + floor(yoe / 4) - floor(yoe / 100) + doy - 719468
+  let frac = sedNum((sedStr(m[7]) + '000') |> slice(0, 3))
+  let utc = days * 86400000 + sedNum(m[4]) * 3600000 + sedNum(m[5]) * 60000 + sedNum(m[6]) * 1000 + frac
+  return utc - sedZoneMin(sedStr(m[8])) * 60000
+}
+
+// An instant's clock time, "3:42 PM", at an offset in minutes east; with no
+// offset, the device's own at that instant (localOffsetMin).
+fn sedClockAt(ms: any, offsetMin: any) -> string {
+  if ms == null { return '' }
+  let off = offsetMin == null ? localOffsetMin(ms) : offsetMin
+  let day = 86400000
+  let into = ((ms + off * 60000) % day + day) % day
+  let mins = floor(into / 60000)
+  let h = floor(mins / 60)
+  let hour = h % 12 == 0 ? 12 : h % 12
+  let ampm = h < 12 ? calendarMeridiem('am') : calendarMeridiem('pm')
+  return hour + ':' + padStart('' + (mins % 60), 2, '0') + ' ' + ampm
+}
+
+// What a receipt says: its words, its tone ('plain', 'muted', 'bad') and
+// whether it offers Resend… (a bounce or a failure; never spam). A state the
+// dialog does not know reads as no answer yet.
+fn sedReceiptState(r: any, offsetMin: any) -> map {
+  let state = sedStr(r.state)
+  let why = sedStr(r.reason) |> trim()
+  if state == 'delivered' {
+    let at = sedClockAt(sedIsoMs(r.at), offsetMin)
+    return { text: at == '' ? t('Delivered') : t("Delivered {at}"), tone: 'plain', resend: false }
+  }
+  if state == 'bounced' { return { text: why == '' ? t('Bounced') : t("Bounced: {why}"), tone: 'bad', resend: true } }
+  if state == 'complained' { return { text: t('Marked as spam'), tone: 'bad', resend: false } }
+  if state == 'failed' { return { text: why == '' ? t('Not sent') : t("Not sent: {why}"), tone: 'bad', resend: true } }
+  return { text: t('Sending…'), tone: 'muted', resend: false }
+}
+
+fn sedLineName(line: any) -> string {
+  let l = sedStr(line)
+  if l == 'cc' { return t('Cc') }
+  if l == 'bcc' { return t('Bcc') }
+  return l == 'to' ? t('To') : ''
+}
+
+// One row per address, every message's in order: the first send's, then each
+// resend's.
+fn sedReceiptRows(messages: any) -> list {
+  if !isList(messages) { return [] }
+  return messages
+    |> map(m => isList(m.receipts) ? m.receipts : [])
+    |> reduce((all, rs) => all + rs, [])
+    |> map(r => {
+         key: sedStr(r.id) != '' ? sedStr(r.id) : sedStr(r.email),
+         line: sedLineName(r.line),
+         address: sedStr(r.email) != '' ? sedStr(r.email) : sedStr(r.name),
+         state: sedReceiptState(r, null),
+         receipt: r
+       })
+}
+
+// The messages to ask about again.
+fn sedMessageIds(messages: any) -> list {
+  if !isList(messages) { return [] }
+  return messages |> map(m => sedStr(m.id)) |> filter(id => id != '')
+}
+
 // What Send checks, on click (Send is never disabled to validate; only when
 // nobody at all can receive it). Each field's problem, or '' for none, and
 // `first`, the first problem, for the line beside the buttons.
@@ -319,6 +432,10 @@ component SendEmailDialog(
   sending: boolean = false,
   sendError: text = '',
   result: map = null,
+  // While the receipt list is open, `refresh(messageIds)` is emitted this
+  // often, in ms (0 never): the host reads the receipts again and answers
+  // with a new `result`.
+  refreshMs: number = 5000,
   // The server's limits, checked here first.
   subjectMax: number = 200,
   messageMax: number = 5000,
@@ -355,6 +472,10 @@ component SendEmailDialog(
     copyFor: ''
     ask: 0
     askedFor: ''
+    // Resend… was pressed: the form is back, over the receipt list.
+    resending: false
+    // How many messages the list held when Resend… was pressed.
+    resendFrom: 0
     // True for one tick after a refused Escape / backdrop click (modalClosed).
     bouncing: false
     // The footer's end-of-content marker (see the footer below), one per mount.
@@ -366,6 +487,13 @@ component SendEmailDialog(
 
   @watch {
     open!: { if open { resetForm() } }
+    // A new answer from the host. One with a message more is the resend's:
+    // the list shows again. One with the same messages is receipts read again,
+    // which must not close a resend being written.
+    result: {
+      if resending && (!receiptMode || result.messages.length > resendFrom) { resending = false }
+      pollReceipts()
+    }
     content: {
       if open {
         if content == null { filled = false }
@@ -377,7 +505,12 @@ component SendEmailDialog(
   @computed {
     hasContent: content != null
     loading: !hasContent && loadError == ''
-    phase: result != null ? 'sent' : (hasContent ? 'compose' : '')
+    // `result` with `messages` is the receipt list; with `sent` and `notSent`,
+    // the two lists a host without receipts passes (the header).
+    receiptMode: result != null && isList(result.messages)
+    receiptRows: receiptMode ? sedReceiptRows(result.messages) : []
+    messageIds: receiptMode ? sedMessageIds(result.messages) : []
+    phase: result != null && !resending ? 'sent' : (hasContent ? 'compose' : '')
     offeredTo: hasContent && isList(content.to) ? content.to : []
     offeredCc: hasContent && isList(content.cc) ? content.cc : []
     skipped: hasContent && isList(content.skipped) ? content.skipped : []
@@ -459,6 +592,8 @@ component SendEmailDialog(
     sentList: result != null && isList(result.sent) ? result.sent : []
     notSentList: result != null && isList(result.notSent) ? result.notSent : []
     resultTitle: result != null && result.title != null ? result.title : ''
+    // The receipt list names the email in the title bar, as the mockup does.
+    titleText: phase == 'sent' && receiptMode && resultTitle != '' ? resultTitle : heading
     hasSent: sentList.length > 0
     hasNotSent: notSentList.length > 0
     dialogLabel: heading != '' ? heading : t('Send email')
@@ -469,6 +604,8 @@ component SendEmailDialog(
     // On iOS and Android `@viewport` is false, so this is true there, where
     // Modal is a native sheet that does not read it.
     bleed: !sm
+    // On a phone the receipt list's Done takes the whole footer row.
+    doneFills: bleed && phase == 'sent' && receiptMode
     // On a phone: two lines a row, when the table is too wide for one.
     stackCells: bleed && details != null ? sedStackCells(details.columns, details.rows) : []
     stacked: stackCells.length > 0
@@ -509,6 +646,7 @@ component SendEmailDialog(
       tab = 'edit'
       copyFor = ''
       askedFor = ''
+      resending = false
       if content != null { fillFrom(content) }
     }
     fillFrom(c) {
@@ -593,6 +731,50 @@ component SendEmailDialog(
     close() {
       if sending { return }
       emit("close")
+    }
+    // Cancel on a resend goes back to the receipt list; otherwise it closes.
+    cancel() {
+      if resending && !sending {
+        resending = false
+        pollReceipts()
+        return
+      }
+      close()
+    }
+    // Resend…: the form again, with only that address on To and the same
+    // subject, message and files. Sending it is a new message, whose rows the
+    // host adds to `result.messages`.
+    resendTo(r) {
+      resendFrom = receiptMode ? result.messages.length : 0
+      resending = true
+      tab = 'edit'
+      showErrors = false
+      lineErrs = { to: '', cc: '', bcc: '' }
+      if typedMode {
+        toList = emailChipsPeople([{ email: r.email, name: r.name }])
+        ccList = []
+        bccList = []
+        toPending = ''
+        ccPending = ''
+        bccPending = ''
+        bccOpen = false
+      } else {
+        toIds = sedIds(everyone |> filter(p => sedStr(p.email) != '' && sedStr(p.email) == sedStr(r.email)))
+        ccIds = []
+      }
+      touched = true
+      emit("resend", r)
+    }
+    // While the receipt list is open, ask the host for fresh receipts every
+    // refreshMs. One timer: each new answer restarts it (the result watch).
+    pollReceipts() {
+      if refreshMs <= 0 || !receiptMode { return }
+      delay("sendEmailReceipts", refreshMs) {
+        if open && receiptMode && !resending {
+          emit("refresh", messageIds)
+          pollReceipts()
+        }
+      }
     }
     // Modal's own close: Escape, a backdrop click, or `open` going false. The
     // last is the host's own doing, so it is not told again. While sending,
@@ -706,7 +888,7 @@ component SendEmailDialog(
             layout: horizontal, gap: 10px, align: center
             block {
               grow: true
-              text(heading) { color: semantic.text-primary, style: type.heading-sm, letter-spacing: '-0.01em' }
+              text(titleText) { color: semantic.text-primary, style: type.heading-sm, letter-spacing: '-0.01em' }
             }
             block {
               visibility: showTabs
@@ -1032,27 +1214,38 @@ component SendEmailDialog(
                 }
               }
               'sent' -> {
-                block {
-                  layout: vertical, gap: 12px
-                  data-testid: 'send-email-result'
-                  text(resultTitle) { color: semantic.text-primary, style: type.body-sm-strong }
-                  block {
-                    visibility: hasSent
-                    layout: vertical, gap: 4px
-                    text('Emailed') { color: semantic.text-secondary, style: type.label-sm }
-                    each sentList as p (p.id ?? p.email) {
-                      text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
+                // One row per address when the host has receipts; the two
+                // lists it gave before them otherwise (cf's, unchanged).
+                match receiptMode {
+                  true -> {
+                    SendEmailReceipts(rows: receiptRows, stacked: bleed) {
+                      on resend(r): resendTo(r)
                     }
                   }
-                  block {
-                    visibility: hasNotSent
-                    layout: vertical, gap: 4px
-                    text('Not emailed') { color: semantic.text-secondary, style: type.label-sm }
-                    each notSentList as p (p.id ?? p.email) {
+                  _ -> {
+                    block {
+                      layout: vertical, gap: 12px
+                      data-testid: 'send-email-result'
+                      text(resultTitle) { color: semantic.text-primary, style: type.body-sm-strong }
                       block {
-                        layout: horizontal, gap: 6px, wrap
-                        text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
-                        text(p.why) { color: semantic.text-tertiary, style: type.label-sm }
+                        visibility: hasSent
+                        layout: vertical, gap: 4px
+                        text('Emailed') { color: semantic.text-secondary, style: type.label-sm }
+                        each sentList as p (p.id ?? p.email) {
+                          text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
+                        }
+                      }
+                      block {
+                        visibility: hasNotSent
+                        layout: vertical, gap: 4px
+                        text('Not emailed') { color: semantic.text-secondary, style: type.label-sm }
+                        each notSentList as p (p.id ?? p.email) {
+                          block {
+                            layout: horizontal, gap: 6px, wrap
+                            text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
+                            text(p.why) { color: semantic.text-tertiary, style: type.label-sm }
+                          }
+                        }
                       }
                     }
                   }
@@ -1069,10 +1262,11 @@ component SendEmailDialog(
             visibility: hasSide && phase == 'compose'
             Button(label: sideLabel, variant: sideVariant, iconLeft: sideIcon, disabled: sending) { on click: side() }
           }
-          block { grow: true }
+          // On a phone the receipt list's Done takes the whole row (the mockup's).
+          block { grow: !doneFills }
           block {
             visibility: phase != 'sent'
-            Button(label: 'Cancel', variant: 'secondary', disabled: sending) { on click: close() }
+            Button(label: 'Cancel', variant: 'secondary', disabled: sending) { on click: cancel() }
           }
           block {
             visibility: phase == 'compose'
@@ -1082,7 +1276,8 @@ component SendEmailDialog(
           }
           block {
             visibility: phase == 'sent'
-            Button(label: 'Done', variant: 'primary') { on click: close() }
+            grow: doneFills
+            Button(label: 'Done', variant: 'primary', fullWidth: doneFills) { on click: close() }
           }
         }
         // The end of the content, for the footer's line: one pixel high, it
@@ -1156,6 +1351,108 @@ component SendEmailLockedLine(label: text = '', people: list = [], shown: boolea
       min-width: 0px
       text(sedPeopleText(people)) { color: semantic.text-primary, style: type.body-sm, overflow-wrap: 'anywhere' }
     }
+  }
+}
+
+// SendEmailDialog's sent state when the host has receipts: one row per
+// address with its line, the address and what became of it (sedReceiptRows),
+// and Resend… on a bounce or a failure, which emits `resend(receipt)`. Three
+// columns in a dialog; `stacked` (a phone, and always on iOS and Android) puts
+// the address over its state, the line at the end of the first line.
+component SendEmailReceipts(rows: list = [], stacked: boolean = false) {
+  @computed {
+    last: rows.length - 1
+  }
+  block {
+    data-testid: 'send-email-receipts'
+    // A match, so only the layout in use is in the page.
+    match stacked {
+      true -> {
+        block {
+          layout: vertical
+          each rows as r, i (r.key) {
+            block {
+              layout: vertical, gap: 2px
+              padding: '10px 0'
+              border-bottom: i == last ? 'none' : borders.default
+              data-receipt: r.key
+              block {
+                layout: horizontal, gap: 10px, align: baseline
+                block {
+                  grow: true
+                  min-width: 0px
+                  text(r.address) { color: semantic.text-primary, style: type.body-sm, overflow-wrap: 'anywhere' }
+                }
+                text(r.line) { color: semantic.text-tertiary, style: type.label-sm }
+              }
+              block {
+                layout: horizontal, gap: 10px, align: center
+                block {
+                  grow: true
+                  min-width: 0px
+                  SendEmailReceiptState(state: r.state)
+                }
+                SendEmailResendButton(row: r) { on resend(v): emit("resend", v) }
+              }
+            }
+          }
+        }
+      }
+      _ -> {
+        // ONE grid, three cells a row, so the addresses line up: the address
+        // column as wide as the widest, the state on one line after it.
+        block {
+          layout: grid, columns: '42px minmax(0, max-content) minmax(0, 1fr)'
+          each rows as r, i (r.key) {
+            block {
+              layout: horizontal, align: center
+              padding: '8px 12px 8px 0'
+              border-bottom: i == last ? 'none' : borders.default
+              data-receipt: r.key
+              text(r.line) { color: semantic.text-tertiary, style: type.label-sm }
+            }
+            block {
+              layout: horizontal, align: center
+              padding: '8px 12px 8px 0'
+              border-bottom: i == last ? 'none' : borders.default
+              data-receipt: r.key
+              text(r.address) { color: semantic.text-primary, style: type.body-sm, overflow-wrap: 'anywhere' }
+            }
+            block {
+              layout: horizontal, gap: '0px 12px', align: center, wrap
+              padding: '8px 0'
+              border-bottom: i == last ? 'none' : borders.default
+              data-receipt: r.key
+              SendEmailReceiptState(state: r.state)
+              SendEmailResendButton(row: r) { on resend(v): emit("resend", v) }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// A receipt's words, in its tone: red for a bounce, spam or a failure, quiet
+// while there is no answer yet.
+component SendEmailReceiptState(state: map = null) {
+  @computed {
+    tone: state != null ? sedStr(state.tone) : 'muted'
+    words: state != null ? sedStr(state.text) : ''
+    color: tone == 'bad' ? semantic.destructive : (tone == 'muted' ? semantic.text-tertiary : semantic.text-primary)
+  }
+  text(words) { color: color, style: type.body-sm }
+}
+
+// Resend… on a row that offers it, named for its address.
+component SendEmailResendButton(row: map = null) {
+  @computed {
+    shown: row != null && row.state != null && row.state.resend == true
+    address: row != null ? sedStr(row.address) : ''
+  }
+  block {
+    visibility: shown
+    Button(label: 'Resend…', variant: 'link', size: 'xs', ariaLabel: "Resend to {address}") { on click: emit("resend", row.receipt) }
   }
 }
 

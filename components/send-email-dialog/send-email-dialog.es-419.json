@@ -15,6 +15,14 @@
     "value": "CCO",
     "draft": true
   },
+  "Bounced": {
+    "value": "Rebotó",
+    "draft": true
+  },
+  "Bounced: {why}": {
+    "value": "Rebotó: {why}",
+    "draft": true
+  },
   "Cancel": {
     "value": "Cancelar",
     "draft": true
@@ -29,6 +37,14 @@
   },
   "Copy for": {
     "value": "Copia para",
+    "draft": true
+  },
+  "Delivered": {
+    "value": "Entregado",
+    "draft": true
+  },
+  "Delivered {at}": {
+    "value": "Entregado {at}",
     "draft": true
   },
   "Done": {
@@ -87,6 +103,10 @@
     "value": "Cargando…",
     "draft": true
   },
+  "Marked as spam": {
+    "value": "Marcado como spam",
+    "draft": true
+  },
   "Message": {
     "value": "Mensaje",
     "draft": true
@@ -111,6 +131,10 @@
     "value": "No enviado",
     "draft": true
   },
+  "Not sent: {why}": {
+    "value": "No enviado: {why}",
+    "draft": true
+  },
   "Pick at least one person to send to.": {
     "value": "Elija al menos una persona a quien enviarlo.",
     "draft": true
@@ -125,6 +149,14 @@
   },
   "Remove {p.name}": {
     "value": "Quitar a {p.name}",
+    "draft": true
+  },
+  "Resend to {address}": {
+    "value": "Reenviar a {address}",
+    "draft": true
+  },
+  "Resend…": {
+    "value": "Reenviar…",
     "draft": true
   },
   "Send": {
