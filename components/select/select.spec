@@ -439,6 +439,10 @@ component Select(options: array = [], value: string = "", highlight: string = ""
         if event.key == 'Escape' {
           if open {
             event.preventDefault()
+            // Consumed, as in Popover: a Modal around the Select listens on
+            // document and does not read defaultPrevented, so one press closed
+            // the list AND the dialog.
+            event.stopPropagation()
             closeDropdown()
           }
           return
