@@ -96,8 +96,13 @@ component Popover(placement: string = "bottom", closeOnContentClick: boolean = f
     // a select option) bubbles up to this block and calls close(). The child's
     // own handler fires first (event propagation order), so the selection
     // action completes before the panel closes.
+    // tabindex "-1" keeps the panel itself OUT of the tab order (spec#501), as
+    // on the trigger wrapper above: without it the click handler makes the
+    // compiler add tabindex="0", an unnamed stop before the content's first
+    // row. A click inside still bubbles here.
     block {
       visibility: open
+      tabindex: "-1"
       anchor: placement
       min-width: 240px
       max-width: 90vw
