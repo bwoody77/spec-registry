@@ -19,16 +19,31 @@
 //
 // GENERIC: the host owns what is offered and how it is sent. It hands over
 // `content` and answers `send` with `sending`, then `sendError` or `result`.
-// Recipients are PEOPLE the host offers, never typed addresses: To starts with
-// everyone in `content.to` (each removable), and Cc picks from `content.cc`.
+//
+// WHO IT CAN GO TO is the host's `addresses`:
+//   'offered' (the default) — only people the host offers: To starts with
+//     everyone in `content.to` (each removable), and Cc picks from `content.cc`.
+//     No address is typed and there is no Bcc.
+//   'typed' (avento-apps#294) — To, Cc and Bcc each start with whoever the host
+//     put there and take any address: EmailChipsField, with the host's
+//     `suggestions`. Bcc opens from its link, or is open when the host fills it.
+//     `suggest(text)` says what is being typed, for a host that looks people up
+//     as it is typed.
 //
 // `content` is ONE object, null while the host loads it, never five props and
 // a ready flag (a watch on one prop reads a sibling's OLD value in the same
 // tick):
 //   { to: [{ id, name, email }], cc: [{ id, name, email, why? }],
 //     skipped: [{ id, name, email, why }], subject, message,
+//     fields?: { to, cc, bcc: 'edit' | 'locked' | 'hidden' },
 //     details?: { facts: [{ label, value }], columns: [text], rows: [[text]] } }
-// A Cc person may be one of `skipped` (a host may offer people who turned off
+// and when `addresses` is 'typed', `to`, `cc` and `bcc` are each
+//   [{ email, name?, userId? }]
+// with `cc` who IS on Cc, not who may be. `fields` says what the person may do
+// with a line, 'edit' when it is left out: a 'locked' one is plain text, a
+// 'hidden' one is not there. Both are sent as the host filled them; its server
+// applies both again.
+// When they are offered, a Cc person may be one of `skipped` (a host may offer people who turned off
 // its emails): picking them takes them off "Not sent", and their `why` shows
 // under their name in the picker.
 // `details` is what the host adds to every copy about its subject (a trip's
@@ -72,7 +87,9 @@
 // Nobody on To but someone to Cc says `ccOnlyText`.
 //
 // Emits: close · send({ to: [id], cc: [id], subject, message }) · side · link(i)
-//   · preview({ ask, to, cc, subject, message, copyFor })
+//   · preview({ ask, to, cc, subject, message, copyFor }) · suggest(text)
+// When `addresses` is 'typed', send is { to, cc, bcc, subject, message }, each
+// line [{ email, name?, userId? }], and so is preview, its `copyFor` an address.
 
 // The pure parts. People are `{ id, name, email }`; a skipped person also
 // carries `why`, the sentence the host wrote for them.
@@ -94,18 +111,8 @@ fn sedPick(people: any, ids: any) -> list {
   return people |> filter(p => ids |> includes(p.id))
 }
 
-// "Name · email", or whichever of the two there is.
-fn sedPersonLabel(p: any) -> string {
-  if p == null { return '' }
-  let name = sedStr(p.name) |> trim()
-  let email = sedStr(p.email) |> trim()
-  if name != '' && email != '' && name != email { return name + ' · ' + email }
-  if name != '' { return name }
-  return email
-}
-
 // The Cc picker's options: the people offered for Cc who are not on To or
-// Cc already. Only these; the dialog takes no typed address. A person the
+// Cc already. Only these: it takes no typed address. A person the
 // host offers with a `why` ("Turned off trip emails") says
 // it under their name, so the pick is made knowing it.
 fn sedCcOptions(offered: any, toIds: any, ccIds: any) -> list {
@@ -129,6 +136,40 @@ fn sedSkippedLeft(skipped: any, ccIds: any) -> list {
   if !isList(skipped) { return [] }
   let picked = isList(ccIds) ? ccIds : []
   return skipped |> filter(p => !(picked |> includes(p.id)))
+}
+
+// What a person may do with a line: 'edit', 'locked' or 'hidden'.
+fn sedLineMode(fields: any, line: string) -> string {
+  if fields == null { return 'edit' }
+  let mode = sedStr(fields[line])
+  return mode == 'locked' || mode == 'hidden' ? mode : 'edit'
+}
+
+// These people less whoever is on one of the two lists, by address: what a
+// line may suggest, and who is still "Not sent" once addresses are typed. A
+// person with no address stays.
+fn sedNotOn(people: any, a: any, b: any) -> list {
+  if !isList(people) { return [] }
+  return people |> filter(p => !emailChipsHas(a, p.email) && !emailChipsHas(b, p.email))
+}
+
+// A locked line's people, as text.
+fn sedPeopleText(people: any) -> string {
+  if !isList(people) { return '' }
+  return people |> map(p => emailPersonLabel(p)) |> join(', ')
+}
+
+// What Send checks about the lines when addresses are typed: each line's
+// problem, or ''. `to`, `cc` and `bcc` are each { list, pending }. Text still in
+// a field is judged here, since Send can be pressed without it losing focus.
+fn sedLineErrors(to: any, cc: any, bcc: any, max: number) -> map {
+  let toBad = emailChipsPendingError(to.list, to.pending, max)
+  let nobody = to.list.length == 0 && sedStr(to.pending) |> trim() == ''
+  return {
+    to: nobody ? t('Add at least one To address.') : toBad,
+    cc: emailChipsPendingError(cc.list, cc.pending, max),
+    bcc: emailChipsPendingError(bcc.list, bcc.pending, max)
+  }
 }
 
 // The host's read-only details: `facts` [{ label, value }] and a table of
@@ -205,12 +246,19 @@ fn sedAskKey(toIds: any, ccIds: any, subject: string, message: string, copyId: s
   return (toIds |> join(',')) + '|' + (ccIds |> join(',')) + '|' + copyId + '|' + subject + '|' + message
 }
 
+// The first problem there is, or ''.
+fn sedFirst(problems: list) -> string {
+  let found = problems |> filter(p => p != '')
+  return found.length > 0 ? found[0] : ''
+}
+
 // The lines above the previewed email. A blank one is left out.
-fn sedHeadLines(sender: string, toLine: string, ccLine: string, subject: string) -> list {
+fn sedHeadLines(sender: string, toLine: string, ccLine: string, bccLine: string, subject: string) -> list {
   return [
     { key: 'from', label: t('From'), text: sender, strong: false },
     { key: 'to', label: t('To'), text: toLine, strong: false },
     { key: 'cc', label: t('Cc'), text: ccLine, strong: false },
+    { key: 'bcc', label: t('Bcc'), text: bccLine, strong: false },
     { key: 'subject', label: t('Subject'), text: subject, strong: true }
   ] |> filter(l => l.text != '')
 }
@@ -220,19 +268,30 @@ fn sedHeadLines(sender: string, toLine: string, ccLine: string, subject: string)
 // `first`, the first problem, for the line beside the buttons.
 fn sedCheck(toIds: any, ccIds: any, subject: any, message: any, subjectMax: number, messageMax: number) -> map {
   let n = (isList(toIds) ? toIds.length : 0) + (isList(ccIds) ? ccIds.length : 0)
+  let to = n == 0 ? t('Pick at least one person to send to.') : ''
+  let words = sedTextCheck(subject, message, subjectMax, messageMax)
+  return { to: to, subject: words.subject, message: words.message, first: to != '' ? to : words.first }
+}
+
+// The subject's and the message's half of it, whoever it goes to.
+fn sedTextCheck(subject: any, message: any, subjectMax: number, messageMax: number) -> map {
   let s = sedStr(subject) |> trim()
   let m = sedStr(message) |> trim()
-  let to = n == 0 ? t('Pick at least one person to send to.') : ''
   let subj = s == '' ? t('Enter a subject.') : (length(s) > subjectMax ? t("Keep the subject under {subjectMax} characters.") : '')
   let msg = m == '' ? t('Enter a message.') : (length(m) > messageMax ? t("Keep the message under {messageMax} characters.") : '')
-  let first = to != '' ? to : (subj != '' ? subj : msg)
-  return { to: to, subject: subj, message: msg, first: first }
+  return { subject: subj, message: msg, first: subj != '' ? subj : msg }
 }
 
 component SendEmailDialog(
   open: boolean = false,
   heading: text = '',
   content: map = null,
+  // 'offered': only people the host offers. 'typed': any address (header).
+  addresses: string = 'offered',
+  // 'typed' only: who the lines suggest, [{ name, email, userId?, about? }],
+  // and the most addresses a line takes.
+  suggestions: list = [],
+  addressMax: number = 10,
   // Read-only lines around the message ('' / [] for none).
   greeting: text = '',
   links: list = [],
@@ -275,6 +334,16 @@ component SendEmailDialog(
   @state {
     toIds: []
     ccIds: []
+    // `addresses: 'typed'`: each line's people, and the text still in its field.
+    toList: []
+    ccList: []
+    bccList: []
+    toPending: ''
+    ccPending: ''
+    bccPending: ''
+    bccOpen: false
+    // Each line's problem as Send found it, until that line changes.
+    lineErrs: { to: '', cc: '', bcc: '' }
     subject: ''
     message: ''
     filled: false
@@ -312,8 +381,26 @@ component SendEmailDialog(
     offeredTo: hasContent && isList(content.to) ? content.to : []
     offeredCc: hasContent && isList(content.cc) ? content.cc : []
     skipped: hasContent && isList(content.skipped) ? content.skipped : []
-    // A Cc pick is the way past a skip: that person leaves "Not sent".
-    skippedLeft: sedSkippedLeft(skipped, ccIds)
+    typedMode: addresses == 'typed'
+    // A Cc pick is the way past a skip: that person leaves "Not sent". So is
+    // their address on any line.
+    skippedLeft: typedMode ? sedNotOn(sedNotOn(skipped, toList, ccList), bccList, []) : sedSkippedLeft(skipped, ccIds)
+    fields: hasContent ? content.fields : null
+    toMode: sedLineMode(fields, 'to')
+    ccMode: sedLineMode(fields, 'cc')
+    bccMode: sedLineMode(fields, 'bcc')
+    // The Bcc link sits in Cc's box, or To's when Cc is not a box. With neither
+    // the line is simply open.
+    bccLinkOn: ccMode == 'edit' ? 'cc' : (toMode == 'edit' ? 'to' : '')
+    bccEditable: bccMode == 'edit'
+    bccShown: bccEditable ? (bccOpen || bccLinkOn == '') : bccList.length > 0
+    ccAction: bccEditable && !bccShown && bccLinkOn == 'cc' ? t('Bcc') : ''
+    toAction: bccEditable && !bccShown && bccLinkOn == 'to' ? t('Bcc') : ''
+    // Nobody is suggested for a line who is on another.
+    toSuggestions: sedNotOn(suggestions, ccList, bccList)
+    ccSuggestions: sedNotOn(suggestions, toList, bccList)
+    bccSuggestions: sedNotOn(suggestions, toList, ccList)
+    lineErrors: sedLineErrors({ list: toList, pending: toPending }, { list: ccList, pending: ccPending }, { list: bccList, pending: bccPending }, addressMax)
     hasSkipped: skippedLeft.length > 0
     details: hasContent && content.details != null ? content.details : null
     facts: details != null && isList(details.facts) ? details.facts : []
@@ -329,18 +416,20 @@ component SendEmailDialog(
     ccPeople: sedPick(everyone, ccIds)
     ccChoices: sedCcOptions(everyone, toIds, ccIds)
     hasCcChoices: ccChoices.length > 0
-    showCcRow: hasCcChoices || ccIds.length > 0
+    showCcRow: ccMode == 'edit' && (hasCcChoices || ccIds.length > 0)
     // Nobody at all can get it: say so, and Send does nothing.
-    nobody: hasContent && everyone.length == 0
-    ccOnly: hasContent && !nobody && offeredTo.length == 0 && ccIds.length == 0
+    // While To takes a typed address, that is never so.
+    nobody: hasContent && (typedMode ? toMode != 'edit' && toList.length == 0 : everyone.length == 0)
+    ccOnly: hasContent && !typedMode && !nobody && offeredTo.length == 0 && ccIds.length == 0
     canSend: !nobody && !sending
     // The way out when nobody can get it is the side action: drawn as a button.
     sideVariant: nobody ? 'secondary' : 'ghost'
+    textCheck: sedTextCheck(subject, message, subjectMax, messageMax)
     check: sedCheck(toIds, ccIds, subject, message, subjectMax, messageMax)
     toErr: showErrors ? check.to : ''
     toBorder: toErr != '' ? ('1px solid ' + semantic.destructive) : borders.strong
-    subjectErr: showErrors ? check.subject : ''
-    messageErr: showErrors ? check.message : ''
+    subjectErr: showErrors ? textCheck.subject : ''
+    messageErr: showErrors ? textCheck.message : ''
     hasAdded: added != null
     addedButton: added != null ? sedStr(added.button) : ''
     addedText: added != null ? sedStr(added.text) : ''
@@ -348,14 +437,21 @@ component SendEmailDialog(
     previewing: showTabs && tab == 'preview'
     tabOptions: [{ value: 'edit', label: t('Edit') }, { value: 'preview', label: t('Preview') }]
     separate: delivery == 'separate'
-    onEmail: toPeople + ccPeople
+    shownTo: toMode == 'hidden' ? [] : (typedMode ? toList : toPeople)
+    shownCc: ccMode == 'hidden' ? [] : (typedMode ? ccList : ccPeople)
+    shownBcc: bccMode == 'hidden' ? [] : bccList
+    // Whoever the preview may name: nobody on a line the host hid. A typed
+    // address has no id, so the address is it.
+    onEmail: typedMode ? (shownTo + shownCc + shownBcc) |> map(p => { id: p.email, name: p.name, email: p.email }) : toPeople + ccPeople
     copyId: sedCopyId(onEmail, copyFor)
     copyChoices: onEmail |> map(p => { value: p.id, label: sedStr(p.name) != '' ? sedStr(p.name) : sedStr(p.email) })
-    previewTo: separate ? sedAddresses(sedPick(onEmail, [copyId])) : sedAddresses(toPeople)
-    headLines: sedHeadLines(sender, previewTo, separate ? '' : sedAddresses(ccPeople), subject |> trim())
+    previewTo: separate ? sedAddresses(sedPick(onEmail, [copyId])) : sedAddresses(shownTo)
+    headLines: sedHeadLines(sender, previewTo, separate ? '' : sedAddresses(shownCc), separate ? '' : sedAddresses(shownBcc), subject |> trim())
     // Only the answer to the last ask counts.
     answered: preview != null && preview.ask == ask
-    previewState: check.first != '' ? 'blocked' : (!answered ? 'loading' : (preview.failed == true ? 'failed' : 'ready'))
+    // What Send would refuse, the first of it.
+    blockedBy: typedMode ? sedFirst([lineErrors.to, lineErrors.cc, lineErrors.bcc, textCheck.first]) : check.first
+    previewState: blockedBy != '' ? 'blocked' : (!answered ? 'loading' : (preview.failed == true ? 'failed' : 'ready'))
     hasGreeting: greeting != ''
     hasLinks: isList(links) && links.length > 0
     hasNote: note != ''
@@ -376,9 +472,14 @@ component SendEmailDialog(
     // On a phone: two lines a row, when the table is too wide for one.
     stackCells: bleed && details != null ? sedStackCells(details.columns, details.rows) : []
     stacked: stackCells.length > 0
-    // Message's label: beside the box, or on its own line above it on a phone.
-    messageLabelWidth: bleed ? '100%' : '56px'
-    messageLabelPadding: bleed ? '0px' : '9px 0 0 0'
+    // The labels' column: wider when addresses are typed (the mockup's).
+    labelWidth: typedMode ? (bleed ? '64px' : '72px') : '56px'
+    // Message's label: beside the box, or on its own line above it on a phone,
+    // where the details need the whole width. With typed addresses and no
+    // details it stays beside.
+    messageOnTop: bleed && !(typedMode && !hasDetails)
+    messageLabelWidth: messageOnTop ? '100%' : labelWidth
+    messageLabelPadding: messageOnTop ? '0px' : '9px 0 0 0'
     // Full screen, the content fills the screen less the notch and home bar,
     // so a short dialog's footer still sits on the bottom edge. Spelled out,
     // not 100%: the full-bleed box has only a min and a max height, so a
@@ -392,6 +493,14 @@ component SendEmailDialog(
     resetForm() {
       toIds = []
       ccIds = []
+      toList = []
+      ccList = []
+      bccList = []
+      toPending = ''
+      ccPending = ''
+      bccPending = ''
+      bccOpen = false
+      lineErrs = { to: '', cc: '', bcc: '' }
       subject = ''
       message = ''
       filled = false
@@ -403,8 +512,15 @@ component SendEmailDialog(
       if content != null { fillFrom(content) }
     }
     fillFrom(c) {
-      toIds = sedIds(c.to)
-      ccIds = []
+      if typedMode {
+        toList = emailChipsPeople(c.to)
+        ccList = emailChipsPeople(c.cc)
+        bccList = emailChipsPeople(c.bcc)
+        bccOpen = bccList.length > 0
+      } else {
+        toIds = sedIds(c.to)
+        ccIds = []
+      }
       subject = c.subject ?? ''
       message = c.message ?? ''
       // The cursor goes to the Subject, at its first character: the trip or
@@ -426,6 +542,45 @@ component SendEmailDialog(
       if id == '' || ccIds |> includes(id) { return }
       ccIds = ccIds + [id]
       touched = true
+    }
+    setTo(v) {
+      toList = v
+      lineErrs = { ...lineErrs, to: '' }
+      touched = true
+    }
+    setCc(v) {
+      ccList = v
+      lineErrs = { ...lineErrs, cc: '' }
+      touched = true
+    }
+    setBcc(v) {
+      bccList = v
+      lineErrs = { ...lineErrs, bcc: '' }
+      touched = true
+    }
+    typeTo(v) {
+      toPending = v
+      lineErrs = { ...lineErrs, to: '' }
+      typedIn(v)
+    }
+    typeCc(v) {
+      ccPending = v
+      lineErrs = { ...lineErrs, cc: '' }
+      typedIn(v)
+    }
+    typeBcc(v) {
+      bccPending = v
+      lineErrs = { ...lineErrs, bcc: '' }
+      typedIn(v)
+    }
+    typedIn(v) {
+      touched = true
+      if v != '' { emit("suggest", v) }
+    }
+    // The link goes away as the line opens, so the cursor goes to the line.
+    openBcc() {
+      bccOpen = true
+      focusFormField('send-email-bcc', { scroll: 'none' })
     }
     setSubject(v) {
       subject = v
@@ -452,19 +607,52 @@ component SendEmailDialog(
       }
       emit("close")
     }
+    // Puts the addresses still in the fields on their lines. Only once
+    // lineErrors has nothing against them.
+    takeTyped() {
+      toList = emailChipsWithPending(toList, toPending, suggestions)
+      ccList = emailChipsWithPending(ccList, ccPending, suggestions)
+      bccList = emailChipsWithPending(bccList, bccPending, suggestions)
+      toPending = ''
+      ccPending = ''
+      bccPending = ''
+    }
+    // Send when addresses are typed: the same click checks, and an address still
+    // in a field goes with the rest.
+    sendTyped() {
+      let errs = lineErrors
+      // Off first, as in send(): the same refusal twice is said twice.
+      lineErrs = { to: '', cc: '', bcc: '' }
+      showErrors = false
+      if errs.to != '' || errs.cc != '' || errs.bcc != '' || textCheck.first != '' {
+        // The fields to fix are on the Edit tab.
+        tab = 'edit'
+        lineErrs = errs
+        showErrors = true
+        return
+      }
+      takeTyped()
+      emit("send", { to: toList, cc: ccList, bcc: bccList, subject: subject |> trim(), message: message |> trim() })
+    }
     side() { emit("side") }
     showTab(v) {
+      // A tap takes no focus from a field on a phone, so nothing has yet.
+      if typedMode && v == 'preview' && blockedBy == '' { takeTyped() }
       tab = v
       if v == 'preview' { askPreview(copyId) }
     }
     // The finished email for what is typed right now, unless it is on screen.
     askPreview(id) {
-      if check.first != '' { return }
-      let wanted = sedAskKey(toIds, ccIds, subject |> trim(), message |> trim(), id)
+      if blockedBy != '' { return }
+      let wanted = typedMode ? sedAskKey([sedAddresses(toList)], [sedAddresses(ccList), sedAddresses(bccList)], subject |> trim(), message |> trim(), id) : sedAskKey(toIds, ccIds, subject |> trim(), message |> trim(), id)
       if wanted == askedFor { return }
       let n = ask + 1
       askedFor = wanted
       ask = n
+      if typedMode {
+        emit("preview", { ask: n, to: toList, cc: ccList, bcc: bccList, subject: subject |> trim(), message: message |> trim(), copyFor: id })
+        return
+      }
       emit("preview", { ask: n, to: toIds, cc: ccIds, subject: subject |> trim(), message: message |> trim(), copyFor: id })
     }
     pickCopy(id) {
@@ -477,6 +665,10 @@ component SendEmailDialog(
     }
     send() {
       if !canSend { return }
+      if typedMode {
+        sendTyped()
+        return
+      }
       if check.first != '' {
         // The fields to fix are on the Edit tab.
         tab = 'edit'
@@ -504,6 +696,10 @@ component SendEmailDialog(
         min-height: footFill
         block {
           grow: bleed
+          // The pane that scrolls on iOS, where the sheet does not: with the
+          // keyboard up, a list of suggestions had no room. In a browser the
+          // dialog's own box scrolls and this is as tall as what it holds.
+          overflow: auto
           block {
             padding: '14px 12px 12px 20px'
             border-bottom: borders.default
@@ -536,7 +732,7 @@ component SendEmailDialog(
               true -> {
                 SendEmailPreview(
                   state: previewState,
-                  problem: check.first,
+                  problem: blockedBy,
                   headLines: headLines,
                   pickCopy: separate,
                   copyChoices: copyChoices,
@@ -570,70 +766,104 @@ component SendEmailDialog(
                     Alert(tone: 'warning', message: ccOnlyText, compact: true)
                   }
 
-                  // To: everyone offered, each removable.
-                  block {
-                    layout: horizontal, gap: 10px, align: start
-                    block {
-                      width: 56px
-                      padding: '5px 0 0 0'
-                      text('To') { color: semantic.text-secondary, style: type.label-sm }
-                    }
-                    block {
-                      grow: true
-                      min-width: 0px
-                      layout: vertical, gap: 4px
-                      data-field: 'to'
-                      // An email field's box, with no input in it.
+                  // A match, so only the lines in use are in the page.
+                  match typedMode {
+                    true -> {
                       block {
-                        border: toBorder
-                        border-radius: 8px
-                        padding: 5px 6px
-                        min-height: 34px
-                        background: semantic.surface
-                        layout: horizontal, gap: 6px, align: center, wrap
-                        data-testid: 'send-email-to'
-                        each toPeople as p (p.id) {
-                          RemovableChip(label: sedPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', removeLabel: "Remove {p.name}", disabled: sending, background: chipBg) {
-                            on remove(v): removeTo(v)
-                          }
+                        layout: vertical, gap: 12px
+                        data-testid: 'send-email-lines'
+                        SendEmailAddressLine(label: 'To', mode: toMode, people: toList, pending: toPending, suggestions: toSuggestions, field: 'send-email-to', errorMessage: lineErrs.to, max: addressMax, actionLabel: toAction, disabled: sending, labelWidth: labelWidth, chipBackground: chipBg) {
+                          on change(v): setTo(v)
+                          on pending(v): typeTo(v)
+                          on action: openBcc()
+                        }
+                        SendEmailAddressLine(label: 'Cc', mode: ccMode, people: ccList, pending: ccPending, suggestions: ccSuggestions, field: 'send-email-cc', errorMessage: lineErrs.cc, max: addressMax, actionLabel: ccAction, disabled: sending, labelWidth: labelWidth, chipBackground: chipBg) {
+                          on change(v): setCc(v)
+                          on pending(v): typeCc(v)
+                          on action: openBcc()
                         }
                         block {
-                          visibility: toPeople.length == 0
-                          padding: '2px 4px'
-                          text('Nobody') { color: semantic.text-tertiary, style: type.body-sm }
-                        }
-                      }
-                      ErrorLine(message: toErr, name: 'to', size: 'caption')
-                    }
-                  }
-
-                  // Cc: picked from the people offered, never typed.
-                  block {
-                    visibility: showCcRow
-                    layout: horizontal, gap: 10px, align: start
-                    block {
-                      width: 56px
-                      padding: '9px 0 0 0'
-                      text('Cc') { color: semantic.text-secondary, style: type.label-sm }
-                    }
-                    block {
-                      grow: true
-                      min-width: 0px
-                      layout: vertical, gap: 6px
-                      block {
-                        visibility: ccIds.length > 0
-                        layout: horizontal, gap: 6px, align: center, wrap
-                        data-testid: 'send-email-cc'
-                        each ccPeople as p (p.id) {
-                          RemovableChip(label: sedPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', removeLabel: "Remove {p.name}", disabled: sending, background: chipBg) {
-                            on remove(v): removeCc(v)
+                          visibility: bccShown
+                          SendEmailAddressLine(label: 'Bcc', mode: bccMode, people: bccList, pending: bccPending, suggestions: bccSuggestions, field: 'send-email-bcc', errorMessage: lineErrs.bcc, max: addressMax, disabled: sending, labelWidth: labelWidth, chipBackground: chipBg) {
+                            on change(v): setBcc(v)
+                            on pending(v): typeBcc(v)
                           }
                         }
                       }
+                    }
+                    _ -> {
                       block {
-                        visibility: hasCcChoices
-                        Select(options: ccChoices, value: '', placeholder: 'Add a person…', ariaLabel: 'Add a person to Cc', disabled: sending, testId: 'send-email-cc-pick') {
-                          on change(v): addCc(v)
+                        layout: vertical, gap: 12px
+                        // To: everyone offered, each removable.
+                        block {
+                          visibility: toMode == 'edit'
+                          layout: horizontal, gap: 10px, align: start
+                          block {
+                            width: 56px
+                            padding: '5px 0 0 0'
+                            text('To') { color: semantic.text-secondary, style: type.label-sm }
+                          }
+                          block {
+                            grow: true
+                            min-width: 0px
+                            layout: vertical, gap: 4px
+                            data-field: 'to'
+                            // An email field's box, with no input in it.
+                            block {
+                              border: toBorder
+                              border-radius: 8px
+                              padding: 5px 6px
+                              min-height: 34px
+                              background: semantic.surface
+                              layout: horizontal, gap: 6px, align: center, wrap
+                              data-testid: 'send-email-to'
+                              each toPeople as p (p.id) {
+                                RemovableChip(label: emailPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', removeLabel: "Remove {p.name}", disabled: sending, background: chipBg) {
+                                  on remove(v): removeTo(v)
+                                }
+                              }
+                              block {
+                                visibility: toPeople.length == 0
+                                padding: '2px 4px'
+                                text('Nobody') { color: semantic.text-tertiary, style: type.body-sm }
+                              }
+                            }
+                            ErrorLine(message: toErr, name: 'to', size: 'caption')
+                          }
+                        }
+
+                        SendEmailLockedLine(label: 'To', people: toPeople, shown: toMode == 'locked', labelWidth: labelWidth)
+
+                        // Cc: picked from the people offered, never typed.
+                        block {
+                          visibility: showCcRow
+                          layout: horizontal, gap: 10px, align: start
+                          block {
+                            width: 56px
+                            padding: '9px 0 0 0'
+                            text('Cc') { color: semantic.text-secondary, style: type.label-sm }
+                          }
+                          block {
+                            grow: true
+                            min-width: 0px
+                            layout: vertical, gap: 6px
+                            block {
+                              visibility: ccIds.length > 0
+                              layout: horizontal, gap: 6px, align: center, wrap
+                              data-testid: 'send-email-cc'
+                              each ccPeople as p (p.id) {
+                                RemovableChip(label: emailPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', removeLabel: "Remove {p.name}", disabled: sending, background: chipBg) {
+                                  on remove(v): removeCc(v)
+                                }
+                              }
+                            }
+                            block {
+                              visibility: hasCcChoices
+                              Select(options: ccChoices, value: '', placeholder: 'Add a person…', ariaLabel: 'Add a person to Cc', disabled: sending, testId: 'send-email-cc-pick') {
+                                on change(v): addCc(v)
+                              }
+                            }
+                          }
                         }
                       }
                     }
@@ -645,17 +875,17 @@ component SendEmailDialog(
                     layout: horizontal, gap: 10px, align: start
                     data-testid: 'send-email-skipped'
                     block {
-                      width: 56px
+                      width: labelWidth
                       text('Not sent') { color: semantic.text-secondary, style: type.label-sm }
                     }
                     block {
                       grow: true
                       min-width: 0px
                       layout: vertical, gap: 2px
-                      each skippedLeft as p (p.id) {
+                      each skippedLeft as p (p.id ?? p.email) {
                         block {
                           layout: horizontal, gap: 6px, wrap
-                          text(sedPersonLabel(p)) { color: semantic.text-primary, style: type.label-sm }
+                          text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.label-sm }
                           text(p.why) { color: semantic.text-tertiary, style: type.label-sm }
                         }
                       }
@@ -665,7 +895,7 @@ component SendEmailDialog(
                   block {
                     layout: horizontal, gap: 10px, align: start
                     block {
-                      width: 56px
+                      width: labelWidth
                       padding: '9px 0 0 0'
                       text('Subject') { color: semantic.text-secondary, style: type.label-sm }
                     }
@@ -810,18 +1040,18 @@ component SendEmailDialog(
                     visibility: hasSent
                     layout: vertical, gap: 4px
                     text('Emailed') { color: semantic.text-secondary, style: type.label-sm }
-                    each sentList as p (p.id) {
-                      text(sedPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
+                    each sentList as p (p.id ?? p.email) {
+                      text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
                     }
                   }
                   block {
                     visibility: hasNotSent
                     layout: vertical, gap: 4px
                     text('Not emailed') { color: semantic.text-secondary, style: type.label-sm }
-                    each notSentList as p (p.id) {
+                    each notSentList as p (p.id ?? p.email) {
                       block {
                         layout: horizontal, gap: 6px, wrap
-                        text(sedPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
+                        text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
                         text(p.why) { color: semantic.text-tertiary, style: type.label-sm }
                       }
                     }
@@ -864,6 +1094,67 @@ component SendEmailDialog(
           aria-hidden: 'true'
         }
       }
+    }
+  }
+}
+
+// One address line when addresses are typed: the label beside the field, the
+// people as plain text when the host locked it, nothing when it is hidden or a
+// locked Cc or Bcc holds nobody.
+component SendEmailAddressLine(
+  label: text = '',
+  mode: string = 'edit',
+  people: list = [],
+  pending: string = '',
+  suggestions: list = [],
+  field: string = '',
+  errorMessage: text = '',
+  max: number = 10,
+  actionLabel: text = '',
+  disabled: boolean = false,
+  labelWidth: string = '72px',
+  chipBackground: string = ''
+) {
+  match mode {
+    'edit' -> {
+      block {
+        layout: horizontal, gap: 10px, align: start
+        block {
+          width: labelWidth
+          padding: '9px 0 0 0'
+          text(label) { color: semantic.text-secondary, style: type.label-sm }
+        }
+        block {
+          grow: true
+          min-width: 0px
+          EmailChipsField(value: people, pending: pending, suggestions: suggestions, ariaLabel: label, error: errorMessage != '', errorMessage: errorMessage, max: max, disabled: disabled, field: field, testId: field, actionLabel: actionLabel, chipBackground: chipBackground) {
+            on change(v): emit("change", v)
+            on pending(v): emit("pending", v)
+            on action: emit("action")
+          }
+        }
+      }
+    }
+    'locked' -> { SendEmailLockedLine(label: label, people: people, shown: people.length > 0, labelWidth: labelWidth) }
+    _ -> {}
+  }
+}
+
+// A line the host locked: who is on it, as text.
+component SendEmailLockedLine(label: text = '', people: list = [], shown: boolean = true, labelWidth: string = '56px') {
+  block {
+    visibility: shown
+    layout: horizontal, gap: 10px, align: start
+    data-testid: 'send-email-locked'
+    block {
+      width: labelWidth
+      padding: '1px 0 0 0'
+      text(label) { color: semantic.text-secondary, style: type.label-sm }
+    }
+    block {
+      grow: true
+      min-width: 0px
+      text(sedPeopleText(people)) { color: semantic.text-primary, style: type.body-sm, overflow-wrap: 'anywhere' }
     }
   }
 }

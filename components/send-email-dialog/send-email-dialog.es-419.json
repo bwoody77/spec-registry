@@ -7,6 +7,14 @@
     "value": "Agregar una persona…",
     "draft": true
   },
+  "Add at least one To address.": {
+    "value": "Agregue al menos una dirección en Para.",
+    "draft": true
+  },
+  "Bcc": {
+    "value": "CCO",
+    "draft": true
+  },
   "Cancel": {
     "value": "Cancelar",
     "draft": true
