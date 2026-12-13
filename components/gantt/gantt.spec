@@ -908,7 +908,7 @@ component GanttCell(cell: object = null) {
   }
 }
 
-component GanttTag(label: string = '') {
+component GanttTag(label: text = "") {
   @computed {
     shown: label != ''
     line:  '1px solid ' + semantic.border
