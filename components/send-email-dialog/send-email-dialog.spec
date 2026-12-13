@@ -405,8 +405,8 @@ fn sedMessageIds(messages: any) -> list {
 fn sedFileSize(bytes: any) -> string {
   let n = bytes == null ? 0 : bytes
   if n < 1024 { return round(n) + ' B' }
-  if n < 1048576 { return round(n / 1024) + ' KB' }
-  return round(n / 104857.6) / 10 + ' MB'
+  if n < 1048576 { return round(n / 1024) + ' KB' } // i18n-ignore: a unit symbol, the same in every language
+  return round(n / 104857.6) / 10 + ' MB' // i18n-ignore: a unit symbol, the same in every language
 }
 
 fn sedFilesTotal(files: any) -> number {
