@@ -378,6 +378,9 @@ component Autocomplete(
         return
       }
       event.preventDefault()
+      // Consumed, as in Popover: without it a Modal around the field closes on
+      // the same press.
+      event.stopPropagation()
       closeDropdown()
     }
     // Tab-away while typing. Strict mode previously left the typed text
