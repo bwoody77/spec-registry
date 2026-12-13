@@ -268,6 +268,9 @@ component MultiSelect(options: array = [], values: array = [], placeholder: text
           if event.key == 'Escape' {
             if open {
               event.preventDefault()
+              // Consumed, as in Popover: without it a Modal around the field
+              // closes on the same press.
+              event.stopPropagation()
               closeDropdown()
             }
             return
