@@ -486,7 +486,13 @@ component SendEmailDialog(
   @viewport { sm: 640px }
 
   @watch {
-    open!: { if open { resetForm() } }
+    // Opening on receipts (reopened, or mounted with them) starts the refresh.
+    open!: {
+      if open {
+        resetForm()
+        pollReceipts()
+      }
+    }
     // A new answer from the host. One with a message more is the resend's:
     // the list shows again. One with the same messages is receipts read again,
     // which must not close a resend being written.
