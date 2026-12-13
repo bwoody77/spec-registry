@@ -1,0 +1,13 @@
+[package]
+name = "gantt"
+version = "0.1.0"
+category = "components"
+description = "A task tree beside its bars on a day axis, with links, baselines, a now-line and drag"
+license = "MIT"
+
+[compatibility]
+spec = ">=0.1.0"
+
+[source]
+origin = "@spec/components"
+file = "gantt.spec"
