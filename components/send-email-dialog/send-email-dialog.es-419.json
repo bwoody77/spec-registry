@@ -1,4 +1,8 @@
 {
+  "A separate email to each person": {
+    "value": "Un correo aparte para cada persona",
+    "draft": true
+  },
   "Add a person to Cc": {
     "value": "Agregar una persona en CC",
     "draft": true
@@ -9,6 +13,14 @@
   },
   "Add at least one To address.": {
     "value": "Agregue al menos una dirección en Para.",
+    "draft": true
+  },
+  "Attach a file": {
+    "value": "Adjuntar un archivo",
+    "draft": true
+  },
+  "Attached": {
+    "value": "Adjuntos",
     "draft": true
   },
   "Bcc": {
@@ -75,6 +87,10 @@
     "value": "Escriba un asunto.",
     "draft": true
   },
+  "Files can be {limit} in all, so {name} was not attached.": {
+    "value": "Los archivos pueden sumar {limit} en total, así que no se adjuntó {name}.",
+    "draft": true
+  },
   "From": {
     "value": "De",
     "draft": true
@@ -135,6 +151,22 @@
     "value": "No enviado: {why}",
     "draft": true
   },
+  "Off": {
+    "value": "No",
+    "draft": true
+  },
+  "On": {
+    "value": "Sí",
+    "draft": true
+  },
+  "Open": {
+    "value": "Abrir",
+    "draft": true
+  },
+  "Open {f.filename}": {
+    "value": "Abrir {f.filename}",
+    "draft": true
+  },
   "Pick at least one person to send to.": {
     "value": "Elija al menos una persona a quien enviarlo.",
     "draft": true
@@ -145,6 +177,10 @@
   },
   "Preview": {
     "value": "Vista previa",
+    "draft": true
+  },
+  "Remove {f.filename}": {
+    "value": "Quitar {f.filename}",
     "draft": true
   },
   "Remove {p.name}": {
@@ -169,6 +205,10 @@
   },
   "Sending…": {
     "value": "Enviando…",
+    "draft": true
+  },
+  "Sent as": {
+    "value": "Se envía como",
     "draft": true
   },
   "Subject": {

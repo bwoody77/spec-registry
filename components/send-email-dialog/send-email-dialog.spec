@@ -1,5 +1,6 @@
 @extern { focusFormField } from "@spec/components/forms-focus.js"
 @extern { canFrameHtml } from "@spec/components/html-frame.js"
+@extern { pickFiles } from "@spec/components/file-pick.js"
 
 // SendEmailDialog — review an email before it goes: who gets it, who does
 // not and why, the subject and message (both editable), then Send, and a sent
@@ -35,8 +36,10 @@
 // tick):
 //   { to: [{ id, name, email }], cc: [{ id, name, email, why? }],
 //     skipped: [{ id, name, email, why }], subject, message,
-//     fields?: { to, cc, bcc: 'edit' | 'locked' | 'hidden' },
-//     details?: { facts: [{ label, value }], columns: [text], rows: [[text]] } }
+//     fields?: { to, cc, bcc, attachments, options: 'edit' | 'locked' | 'hidden' },
+//     details?: { facts: [{ label, value }], columns: [text], rows: [[text]] },
+//     attachments?: [{ ref, filename, content_type, size_bytes }],
+//     options?: [{ key, label, value? }] }
 // and when `addresses` is 'typed', `to`, `cc` and `bcc` are each
 //   [{ email, name?, userId? }]
 // with `cc` who IS on Cc, not who may be. `fields` says what the person may do
@@ -46,6 +49,20 @@
 // When they are offered, a Cc person may be one of `skipped` (a host may offer people who turned off
 // its emails): picking them takes them off "Not sent", and their `why` shows
 // under their name in the picker.
+// FILES AND SWITCHES (avento-apps#293, design 3.2), each only when the host
+// gives it, so a host that gives neither sees the dialog it always had.
+// `attachments` (an empty list too) draws an "Attached" line: a chip per file
+// with its name, size, Open and Remove, and "Attach a file", which opens the
+// system's picker (`pickFiles`: web, iOS, Android) and adds what was picked as
+// { ref: '', filename, content_type, size_bytes, file }, `file` being what the
+// picker gave, for the host to store as it sends. A file that would take the
+// files over `fileMax` (10 MB) in all is refused and named under them
+// (sedFilesTooBig, the one rule). Open emits `open(file)`: the host opens it.
+// `options` are the host's switches ("Include a Pay online link"), a box each
+// under the message, on when `value` is true.
+// `delivery: 'separate'` also says so in the form: "Sent as: A separate email to
+// each person" (design 3.4); 'shared' says nothing.
+//
 // `details` is what the host adds to every copy about its subject (a trip's
 // facts and legs, a statement's lines), drawn read-only under the message.
 // Under 640px the table becomes two lines a row (sedStackCells), and Message's
@@ -108,6 +125,9 @@
 // Emits: close · send({ to: [id], cc: [id], subject, message }) · side · link(i)
 //   · preview({ ask, to, cc, subject, message, copyFor }) · suggest(text)
 //   · resend(receipt) · refresh(messageIds)
+//   · open(file)
+// send and preview also carry `attachments` (the files on the email now) when
+// the host gave `attachments`, and `options` ({ key: on }) when it gave `options`.
 // When `addresses` is 'typed', send is { to, cc, bcc, subject, message }, each
 // line [{ email, name?, userId? }], and so is preview, its `copyFor` an address.
 
@@ -376,6 +396,70 @@ fn sedMessageIds(messages: any) -> list {
   return messages |> map(m => sedStr(m.id)) |> filter(id => id != '')
 }
 
+// The files. A stored file is { ref, filename, content_type, size_bytes }; one
+// the person attached here has no `ref` yet and carries `file`, what the picker
+// gave (the browser's File in `file.file`, a native `file.uri`), for the host to
+// store when it sends.
+
+// A size as people read it: 500 B, 84 KB, 2.5 MB.
+fn sedFileSize(bytes: any) -> string {
+  let n = bytes == null ? 0 : bytes
+  if n < 1024 { return round(n) + ' B' }
+  if n < 1048576 { return round(n / 1024) + ' KB' }
+  return round(n / 104857.6) / 10 + ' MB'
+}
+
+fn sedFilesTotal(files: any) -> number {
+  if !isList(files) { return 0 }
+  return files |> reduce((sum, f) => sum + (f.size_bytes == null ? 0 : f.size_bytes), 0)
+}
+
+// THE files rule, one fn so Send can run it too: the host may fill files already
+// over the limit, which a refused attach never sees.
+fn sedFilesTooBig(files: any, max: number) -> boolean {
+  return sedFilesTotal(files) > max
+}
+
+// The limit as the message names it: 10 MB.
+fn sedFileLimit(max: number) -> string {
+  return sedFileSize(max)
+}
+
+// The refusal when a file would take the files over the limit.
+fn sedTooBigText(name: string, limit: string) -> string {
+  return t("Files can be {limit} in all, so {name} was not attached.")
+}
+
+// The switches with one turned on or off.
+fn sedSetOption(values: any, key: string, on: boolean) -> map {
+  let others = values == null ? [] : (entries(values) |> filter(e => e[0] != key))
+  return (others + [[key, on]]) |> fromEntries
+}
+
+// What the files and switches are, to tell whether the preview needs asking again.
+fn sedExtrasKey(files: any, values: any) -> string {
+  let names = isList(files) ? (files |> map(f => sedStr(f.filename) + ':' + f.size_bytes) |> join(',')) : ''
+  let on = values == null ? '' : (entries(values) |> map(e => e[0] + '=' + e[1]) |> join(','))
+  return names + '|' + on
+}
+
+fn sedPickedFile(f: any) -> map {
+  return { ref: '', filename: sedStr(f.name), content_type: sedStr(f.type), size_bytes: f.size == null ? 0 : f.size, file: f }
+}
+
+// The host's switches, [{ key, label, value? }], as { key: on }.
+fn sedOptionValues(options: any) -> map {
+  if !isList(options) { return {} }
+  return options |> map(o => [sedStr(o.key), o.value == true]) |> fromEntries
+}
+
+// What send and preview carry beyond the words: files and switches, each only
+// when the host gave them, so a host that gives neither gets what it always got.
+fn sedSendExtras(hasFiles: boolean, files: any, hasOptions: boolean, values: any) -> map {
+  let withFiles = hasFiles ? { attachments: files } : {}
+  return hasOptions ? { ...withFiles, options: values } : withFiles
+}
+
 // What Send checks, on click (Send is never disabled to validate; only when
 // nobody at all can receive it). Each field's problem, or '' for none, and
 // `first`, the first problem, for the line beside the buttons.
@@ -417,8 +501,11 @@ component SendEmailDialog(
   preview: map = null,
   // Who the email comes from, for the preview's From line ('' no line).
   sender: text = '',
-  // 'separate': each person gets their own copy. 'shared': one email to all.
+  // 'separate': each person gets their own copy, and the form says so ("Sent
+  // as"). 'shared': one email to all.
   delivery: string = 'shared',
+  // The most the files may weigh in all, in bytes (the framework's 10 MB).
+  fileMax: number = 10485760,
   // A footer action on the left ('' none), such as a Preview PDF.
   sideLabel: text = '',
   sideIcon: string = '',
@@ -463,6 +550,11 @@ component SendEmailDialog(
     lineErrs: { to: '', cc: '', bcc: '' }
     subject: ''
     message: ''
+    // The files on the email, the host's switches as { key: on }, and why the
+    // last file picked was not attached.
+    files: []
+    optionValues: {}
+    fileErr: ''
     filled: false
     touched: false
     showErrors: false
@@ -541,6 +633,18 @@ component SendEmailDialog(
     bccSuggestions: sedNotOn(suggestions, toList, ccList)
     lineErrors: sedLineErrors({ list: toList, pending: toPending }, { list: ccList, pending: ccPending }, { list: bccList, pending: bccPending }, addressMax)
     hasSkipped: skippedLeft.length > 0
+    // Files and switches only when the host gives them (cf's offered-only use
+    // gives neither and looks as it always did).
+    filesGiven: hasContent && isList(content.attachments)
+    filesMode: sedLineMode(fields, 'attachments')
+    showFiles: filesGiven && (filesMode == 'edit' || (filesMode == 'locked' && files.length > 0))
+    options: hasContent && isList(content.options) ? content.options : []
+    optionsGiven: options.length > 0
+    optionsMode: sedLineMode(fields, 'options')
+    showOptions: optionsGiven && optionsMode != 'hidden'
+    // A hidden field is sent as the host filled it, as the lines are.
+    extras: sedSendExtras(filesGiven, files, optionsGiven, optionValues)
+    extrasKey: sedExtrasKey(files, optionValues)
     details: hasContent && content.details != null ? content.details : null
     facts: details != null && isList(details.facts) ? details.facts : []
     hasFacts: facts.length > 0
@@ -646,6 +750,9 @@ component SendEmailDialog(
       lineErrs = { to: '', cc: '', bcc: '' }
       subject = ''
       message = ''
+      files = []
+      optionValues = {}
+      fileErr = ''
       filled = false
       touched = false
       showErrors = false
@@ -667,6 +774,9 @@ component SendEmailDialog(
       }
       subject = c.subject ?? ''
       message = c.message ?? ''
+      files = isList(c.attachments) ? c.attachments : []
+      optionValues = sedOptionValues(c.options)
+      fileErr = ''
       // The cursor goes to the Subject, at its first character: the trip or
       // loan it names is at the front, and a long one would open on its tail.
       // Here, not left to Modal's focus trap: the trap looks for a field for
@@ -725,6 +835,33 @@ component SendEmailDialog(
     openBcc() {
       bccOpen = true
       focusFormField('send-email-bcc', { scroll: 'none' })
+    }
+    setOption(change) {
+      optionValues = sedSetOption(optionValues, change.key, change.on)
+      touched = true
+    }
+    // The host opens it: it knows where a stored file is, and holds a new one.
+    openFile(i) {
+      if i < files.length { emit("open", files[i]) }
+    }
+    removeFile(i) {
+      files = files |> filter((f, j) => j != i)
+      fileErr = ''
+      touched = true
+    }
+    // The system's picker; a file that would take the files over the limit is
+    // refused here and named, and the list stays as it was.
+    attachFile() {
+      let picked = await pickFiles('')
+      if !isList(picked) || picked.length == 0 { return }
+      let f = sedPickedFile(picked[0])
+      if sedFilesTooBig(files + [f], fileMax) {
+        fileErr = sedTooBigText(f.filename, sedFileLimit(fileMax))
+        return
+      }
+      files = files + [f]
+      fileErr = ''
+      touched = true
     }
     setSubject(v) {
       subject = v
@@ -820,7 +957,7 @@ component SendEmailDialog(
         return
       }
       takeTyped()
-      emit("send", { to: toList, cc: ccList, bcc: bccList, subject: subject |> trim(), message: message |> trim() })
+      emit("send", { ...extras, to: toList, cc: ccList, bcc: bccList, subject: subject |> trim(), message: message |> trim() })
     }
     side() { emit("side") }
     showTab(v) {
@@ -833,15 +970,15 @@ component SendEmailDialog(
     askPreview(id) {
       if blockedBy != '' { return }
       let wanted = typedMode ? sedAskKey([sedAddresses(toList)], [sedAddresses(ccList), sedAddresses(bccList)], subject |> trim(), message |> trim(), id) : sedAskKey(toIds, ccIds, subject |> trim(), message |> trim(), id)
-      if wanted == askedFor { return }
+      if wanted + '|' + extrasKey == askedFor { return }
       let n = ask + 1
-      askedFor = wanted
+      askedFor = wanted + '|' + extrasKey
       ask = n
       if typedMode {
-        emit("preview", { ask: n, to: toList, cc: ccList, bcc: bccList, subject: subject |> trim(), message: message |> trim(), copyFor: id })
+        emit("preview", { ...extras, ask: n, to: toList, cc: ccList, bcc: bccList, subject: subject |> trim(), message: message |> trim(), copyFor: id })
         return
       }
-      emit("preview", { ask: n, to: toIds, cc: ccIds, subject: subject |> trim(), message: message |> trim(), copyFor: id })
+      emit("preview", { ...extras, ask: n, to: toIds, cc: ccIds, subject: subject |> trim(), message: message |> trim(), copyFor: id })
     }
     pickCopy(id) {
       copyFor = id
@@ -865,7 +1002,7 @@ component SendEmailDialog(
         showErrors = true
         return
       }
-      emit("send", { to: toIds, cc: ccIds, subject: subject |> trim(), message: message |> trim() })
+      emit("send", { ...extras, to: toIds, cc: ccIds, subject: subject |> trim(), message: message |> trim() })
     }
   }
 
@@ -1080,6 +1217,23 @@ component SendEmailDialog(
                     }
                   }
 
+                  // Each person gets their own copy: said here, so the sender knows
+                  // nobody sees who else got it (design 3.4).
+                  block {
+                    visibility: separate
+                    layout: horizontal, gap: 10px, align: start
+                    data-testid: 'send-email-sent-as'
+                    block {
+                      width: labelWidth
+                      text('Sent as') { color: semantic.text-secondary, style: type.label-sm }
+                    }
+                    block {
+                      grow: true
+                      min-width: 0px
+                      text('A separate email to each person') { color: semantic.text-primary, style: type.body-sm }
+                    }
+                  }
+
                   block {
                     layout: horizontal, gap: 10px, align: start
                     block {
@@ -1116,6 +1270,13 @@ component SendEmailDialog(
                       }
                       FormField(ariaLabel: 'Message', inputType: 'textarea', value: message, field: 'message', error: messageErr != '', errorMessage: messageErr) {
                         on input(v): setMessage(v)
+                      }
+                      // The host's switches, as the mockup draws them: a box each.
+                      block {
+                        visibility: showOptions
+                        SendEmailOptions(options: options, values: optionValues, mode: optionsMode, disabled: sending) {
+                          on change(c): setOption(c)
+                        }
                       }
                       // What the email adds by itself. The button is a picture of the
                       // email's, not one to press.
@@ -1212,6 +1373,15 @@ component SendEmailDialog(
                         visibility: hasNote
                         text(note) { color: semantic.text-tertiary, style: type.label-sm }
                       }
+                    }
+                  }
+
+                  block {
+                    visibility: showFiles
+                    SendEmailFiles(files: files, mode: filesMode, error: fileErr, labelWidth: labelWidth, background: detailsBg, disabled: sending) {
+                      on open(i): openFile(i)
+                      on remove(i): removeFile(i)
+                      on attach: attachFile()
                     }
                   }
 
@@ -1439,6 +1609,28 @@ component SendEmailReceipts(rows: list = [], stacked: boolean = false) {
   }
 }
 
+// The host's switches ("Include a Pay online link"), each `{ key, label }` with
+// `values` `{ key: on }`. Emits change({ key, on }). Locked, each is a line of
+// text saying whether it is on; hidden is the dialog's to leave out.
+component SendEmailOptions(options: list = [], values: map = null, mode: string = 'edit', disabled: boolean = false) {
+  block {
+    layout: vertical, gap: 6px
+    data-testid: 'send-email-options'
+    each options as o (o.key) {
+      match mode {
+        'locked' -> {
+          text(sedStr(o.label) + ': ' + (values != null && values[o.key] == true ? t('On') : t('Off'))) { color: semantic.text-primary, style: type.body-sm }
+        }
+        _ -> {
+          Checkbox(label: sedStr(o.label), checked: values != null && values[o.key] == true, size: 'sm', disabled: disabled, testId: 'send-email-option-' + o.key) {
+            on change(v): emit("change", { key: o.key, on: v })
+          }
+        }
+      }
+    }
+  }
+}
+
 // A receipt's words, in its tone: red for a bounce, spam or a failure, quiet
 // while there is no answer yet.
 component SendEmailReceiptState(state: map = null) {
@@ -1459,6 +1651,66 @@ component SendEmailResendButton(row: map = null) {
   block {
     visibility: shown
     Button(label: 'Resend…', variant: 'link', size: 'xs', ariaLabel: "Resend to {address}") { on click: emit("resend", row.receipt) }
+  }
+}
+
+// The email's files: a chip each with its name, size, Open and Remove, then
+// Attach a file. Locked, the chips have no Remove and there is no Attach.
+// Emits open(i) · remove(i) · attach. `error` is the files' problem, under
+// them, and `data-field` lets a Send check mark and focus them.
+component SendEmailFiles(
+  files: list = [],
+  mode: string = 'edit',
+  error: text = '',
+  labelWidth: string = '56px',
+  background: string = '',
+  disabled: boolean = false
+) {
+  @computed {
+    editable: mode == 'edit'
+    chipBg: background != '' ? background : semantic.surface-raised
+  }
+  block {
+    layout: horizontal, gap: 10px, align: start
+    data-testid: 'send-email-files'
+    block {
+      width: labelWidth
+      padding: '7px 0 0 0'
+      text('Attached') { color: semantic.text-secondary, style: type.label-sm }
+    }
+    block {
+      grow: true
+      min-width: 0px
+      layout: vertical, gap: 4px
+      data-field: 'send-email-files'
+      block {
+        layout: horizontal, gap: '6px 12px', align: center, wrap
+        each files as f, i {
+          block {
+            layout: horizontal, gap: 8px, align: center
+            min-width: 0px
+            padding: '4px 6px 4px 10px'
+            border: borders.default
+            border-radius: 8px
+            background: chipBg
+            data-testid: 'send-email-file'
+            Icon(name: 'file-text', size: 16, color: semantic.text-tertiary)
+            text(sedStr(f.filename)) { color: semantic.text-primary, style: type.body-sm, overflow-wrap: 'anywhere' }
+            text(sedFileSize(f.size_bytes)) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+            Button(label: 'Open', variant: 'link', size: 'sm', ariaLabel: "Open {f.filename}") { on click: emit("open", i) }
+            block {
+              visibility: editable
+              Button(label: "Remove {f.filename}", iconOnly: 'x', variant: 'ghost', size: 'xs', disabled: disabled) { on click: emit("remove", i) }
+            }
+          }
+        }
+        block {
+          visibility: editable
+          Button(label: 'Attach a file', variant: 'link', size: 'sm', iconLeft: 'paperclip', disabled: disabled) { on click: emit("attach") }
+        }
+      }
+      ErrorLine(message: error, name: 'send-email-files', size: 'caption')
+    }
   }
 }
 
