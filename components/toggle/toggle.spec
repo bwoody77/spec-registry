@@ -51,15 +51,18 @@
 // Vector #1295.
 //
 // `touch` (0.8.0, Vector #7463): Button's `touch`, for the switch and the
-// check. Below 768px the control takes taps in a box at least 44px tall and
-// wide, centered on it, while it draws and lays out exactly as before: a
-// transparent, aria-hidden child carries it, and a tap on it is a tap on the
-// control. At 768px and up the child is the control's own box. Off by default:
+// check. The control takes taps in a box at least 44px tall and wide, centered
+// on it, while it draws and lays out exactly as before. On the web the box
+// applies below 768px; on Android it applies at every width, at least 44dp each
+// way (spec#541); on iOS the native control ignores it. On the web a transparent,
+// aria-hidden child carries it, and a tap on it is a tap on the control; at
+// 768px and up, on the web, the child is the control's own box. Off by default:
 // turn it on where there is room, about 10px above and below a 24px switch,
 // since the box takes taps off whatever sits closer. The chip is 44px tall
 // already and ignores it.
 component Toggle(label: text = "", checked: boolean = false, disabled: boolean = false, ariaLabel: text = "", appearance: string = "switch", tint: string = "", fullWidth: boolean = false, touch: boolean = false) {
-  // `touch`'s threshold, the 768px Button's turns off at. One MediaQueryList
+  // `touch`'s threshold on the web, the 768px Button's turns off at; Android's
+  // tap box does not read it. One MediaQueryList
   // is shared by every component asking it (breakpoints.ts).
   @viewport { md: 768px }
 
