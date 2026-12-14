@@ -116,19 +116,24 @@
 // open the dialog emits `refresh(messageIds)` every `refreshMs` (5000; 0
 // never): the host reads each message again and answers with a new `result`.
 //
-// Send is never disabled to check the fields: a click checks them and says
-// what is wrong. It IS disabled when nobody at all can receive the email (no
+// Send is never disabled to check the fields: a click checks them all (design
+// 3.3, avento-apps#295, the sed*Problems fns), marks each bad field and names
+// the first problem beside Send (To, addresses, counts, subject, message,
+// files). A mark goes as its field is fixed, and the line moves on. It IS
+// disabled when nobody at all can receive the email (no
 // one on To and no one to Cc), and the dialog says so in `nobodyText`, which
 // can name the way out (the side action, drawn as a real button then).
 // Nobody on To but someone to Cc says `ccOnlyText`.
+// Every send carries `requestId`, made as the dialog opens (and for a
+// Resend…), which the server keeps once: a double click or a retry is one email.
 //
-// Emits: close · send({ to: [id], cc: [id], subject, message }) · side · link(i)
+// Emits: close · send({ requestId, to: [id], cc: [id], subject, message }) · side · link(i)
 //   · preview({ ask, to, cc, subject, message, copyFor }) · suggest(text)
 //   · resend(receipt) · refresh(messageIds)
 //   · open(file)
 // send and preview also carry `attachments` (the files on the email now) when
 // the host gave `attachments`, and `options` ({ key: on }) when it gave `options`.
-// When `addresses` is 'typed', send is { to, cc, bcc, subject, message }, each
+// When `addresses` is 'typed', send is { requestId, to, cc, bcc, subject, message }, each
 // line [{ email, name?, userId? }], and so is preview, its `copyFor` an address.
 
 // The pure parts. People are `{ id, name, email }`; a skipped person also
@@ -197,19 +202,6 @@ fn sedNotOn(people: any, a: any, b: any) -> list {
 fn sedPeopleText(people: any) -> string {
   if !isList(people) { return '' }
   return people |> map(p => emailPersonLabel(p)) |> join(', ')
-}
-
-// What Send checks about the lines when addresses are typed: each line's
-// problem, or ''. `to`, `cc` and `bcc` are each { list, pending }. Text still in
-// a field is judged here, since Send can be pressed without it losing focus.
-fn sedLineErrors(to: any, cc: any, bcc: any, max: number) -> map {
-  let toBad = emailChipsPendingError(to.list, to.pending, max)
-  let nobody = to.list.length == 0 && sedStr(to.pending) |> trim() == ''
-  return {
-    to: nobody ? t('Add at least one To address.') : toBad,
-    cc: emailChipsPendingError(cc.list, cc.pending, max),
-    bcc: emailChipsPendingError(bcc.list, bcc.pending, max)
-  }
 }
 
 // The host's read-only details: `facts` [{ label, value }] and a table of
@@ -284,12 +276,6 @@ fn sedCopyId(people: any, wanted: string) -> string {
 // What the preview was asked for, to tell whether anything changed since.
 fn sedAskKey(toIds: any, ccIds: any, subject: string, message: string, copyId: string) -> string {
   return (toIds |> join(',')) + '|' + (ccIds |> join(',')) + '|' + copyId + '|' + subject + '|' + message
-}
-
-// The first problem there is, or ''.
-fn sedFirst(problems: list) -> string {
-  let found = problems |> filter(p => p != '')
-  return found.length > 0 ? found[0] : ''
 }
 
 // The lines above the previewed email. A blank one is left out.
@@ -460,23 +446,116 @@ fn sedSendExtras(hasFiles: boolean, files: any, hasOptions: boolean, values: any
   return hasOptions ? { ...withFiles, options: values } : withFiles
 }
 
-// What Send checks, on click (Send is never disabled to validate; only when
-// nobody at all can receive it). Each field's problem, or '' for none, and
-// `first`, the first problem, for the line beside the buttons.
-fn sedCheck(toIds: any, ccIds: any, subject: any, message: any, subjectMax: number, messageMax: number) -> map {
-  let n = (isList(toIds) ? toIds.length : 0) + (isList(ccIds) ? ccIds.length : 0)
-  let to = n == 0 ? t('Pick at least one person to send to.') : ''
-  let words = sedTextCheck(subject, message, subjectMax, messageMax)
-  return { to: to, subject: words.subject, message: words.message, first: to != '' ? to : words.first }
+// ── What Send checks (avento-apps#295, design 3.3) ──────────────────────────
+// Send is never disabled to check (only when nobody at all can receive it): a
+// click runs these, marks each bad field and names the first problem beside
+// Send. A problem is { field, text, short }: `text` under its field, `short`
+// in the line beside Send. In that line's order: To, addresses, counts,
+// subject, message, files. The server runs the same checks.
+
+fn sedProblem(field: string, text: string, short: string) -> map {
+  return { field: field, text: text, short: short }
 }
 
-// The subject's and the message's half of it, whoever it goes to.
-fn sedTextCheck(subject: any, message: any, subjectMax: number, messageMax: number) -> map {
+// The first problem's words for a field, '' for none; with '' for the field,
+// the first of all.
+fn sedProblemFor(problems: list, field: string) -> string {
+  let hit = problems |> filter(p => field == '' || p.field == field)
+  return hit.length > 0 ? hit[0].text : ''
+}
+
+// Each address once, on the first line it is on: Cc less To, Bcc less both.
+fn sedLinesOnce(to: any, cc: any, bcc: any) -> map {
+  let t = isList(to) ? to : []
+  let c = (isList(cc) ? cc : []) |> filter(p => !emailChipsHas(t, p.email))
+  let b = (isList(bcc) ? bcc : []) |> filter(p => !emailChipsHas(t, p.email) && !emailChipsHas(c, p.email))
+  return { to: t, cc: c, bcc: b }
+}
+
+// Text still in a line's field that is not an address (a comma parts two, so
+// one holding a comma never is).
+fn sedPendingBad(pending: any) -> boolean {
+  let v = emailTrim(sedStr(pending))
+  return v != '' && (emailFieldError(v) != '' || includes(v, ','))
+}
+
+// A line's people with what is still typed in it, when that is an address:
+// Send takes it with the rest.
+fn sedLineWith(line: map) -> list {
+  return sedPendingBad(line.pending) ? line.list : emailChipsWithPending(line.list, line.pending, [])
+}
+
+// The first address on a line, typed or filled by the host, that is not one.
+fn sedBadAddress(line: map) -> string {
+  if sedPendingBad(line.pending) { return emailTrim(sedStr(line.pending)) }
+  let bad = line.list |> filter(p => emailFieldError(sedStr(p.email)) != '')
+  return bad.length > 0 ? sedStr(bad[0].email) : ''
+}
+
+fn sedBadProblem(key: string, v: string) -> map {
+  return sedProblem(key, emailNotAnAddress(v), t("“{v}” isn't a valid address"))
+}
+
+fn sedLineCountProblem(key: string, max: number) -> map {
+  let line = sedLineName(key)
+  return sedProblem(key, t("No more than {max} addresses on this line."), t("{line} has more than {max} addresses"))
+}
+
+// The lines' problems when addresses are typed. `lines` is To, Cc and Bcc, in
+// that order, each { key, list, pending, edit }. A line the host locked or hid
+// is its own (its server checks it again), so only an `edit` one is faulted.
+// Counts are of each address once (sedLinesOnce); going over `totalMax` is
+// said on the line whose addresses take the email past it.
+fn sedLineProblems(lines: list, max: number, totalMax: number) -> list {
+  let to = lines[0]
+  let nobody = to.edit && to.list.length == 0 && emailTrim(sedStr(to.pending)) == ''
+  let none = nobody ? [sedProblem('to', t('Add at least one To address.'), t('To needs an address'))] : []
+  let bad = lines |> filter(l => l.edit && sedBadAddress(l) != '') |> map(l => sedBadProblem(l.key, sedBadAddress(l)))
+  let once = sedLinesOnce(sedLineWith(lines[0]), sedLineWith(lines[1]), sedLineWith(lines[2]))
+  let counts = [once.to.length, once.cc.length, once.bcc.length]
+  let over = lines |> filter((l, i) => l.edit && counts[i] > max) |> map(l => sedLineCountProblem(l.key, max))
+  let sums = [counts[0], counts[0] + counts[1], counts[0] + counts[1] + counts[2]]
+  let past = lines |> filter((l, i) => l.edit && sums[i] > totalMax)
+  let editable = lines |> filter(l => l.edit)
+  let all = sums[2] > totalMax && editable.length > 0
+    ? [sedProblem(past.length > 0 ? past[0].key : editable[editable.length - 1].key, t("No more than {totalMax} addresses in all."), t("More than {totalMax} addresses in all"))]
+    : []
+  return none + bad + over + all
+}
+
+// The lines' problem when people are offered (cf's): nobody picked at all.
+// Nobody on To but someone on Cc is allowed (`ccOnlyText`).
+fn sedOfferedProblems(toIds: any, ccIds: any) -> list {
+  let n = (isList(toIds) ? toIds.length : 0) + (isList(ccIds) ? ccIds.length : 0)
+  return n == 0 ? [sedProblem('to', t('Pick at least one person to send to.'), t('To needs someone'))] : []
+}
+
+// The subject's and the message's problems, whoever it goes to.
+fn sedTextProblems(subject: any, message: any, subjectMax: number, messageMax: number) -> list {
   let s = sedStr(subject) |> trim()
   let m = sedStr(message) |> trim()
-  let subj = s == '' ? t('Enter a subject.') : (length(s) > subjectMax ? t("Keep the subject under {subjectMax} characters.") : '')
-  let msg = m == '' ? t('Enter a message.') : (length(m) > messageMax ? t("Keep the message under {messageMax} characters.") : '')
-  return { subject: subj, message: msg, first: subj != '' ? subj : msg }
+  let subj = s == '' ? [sedProblem('subject', t('Enter a subject.'), t('Subject is empty'))]
+    : (length(s) > subjectMax ? [sedProblem('subject', t("Keep the subject under {subjectMax} characters."), t('Subject is too long'))]
+    : (includes(s, '\n') || includes(s, '\r') ? [sedProblem('subject', t('Keep the subject on one line.'), t('Subject has a line break'))] : []))
+  let msg = m == '' ? [sedProblem('message', t('Enter a message.'), t('Message is empty'))]
+    : (length(m) > messageMax ? [sedProblem('message', t("Keep the message under {messageMax} characters."), t('Message is too long'))] : [])
+  return subj + msg
+}
+
+// The files' problem: over `max` in all (sedFilesTooBig, the rule Attach runs).
+fn sedFileProblems(files: any, max: number) -> list {
+  if !sedFilesTooBig(files, max) { return [] }
+  let limit = sedFileLimit(max)
+  return [sedProblem('files', t("Files can be {limit} in all. Remove one to send."), t("Files are over {limit}"))]
+}
+
+// The id of one send, made as the dialog opens: the email capability holds it
+// once per tenant, so a double click or a retry after a lost reply sends one
+// email. Spec has no random source, so it is the instant (ms) and the page's
+// own counter: two opens collide only in the same millisecond with the same
+// counter, in the same tenant.
+fn sedRequestId(ms: number, n: string) -> string {
+  return 'sed-' + ms + '-' + n
 }
 
 component SendEmailDialog(
@@ -489,6 +568,8 @@ component SendEmailDialog(
   // and the most addresses a line takes.
   suggestions: list = [],
   addressMax: number = 10,
+  // The most addresses on the three lines together (Resend's limit for To).
+  addressTotal: number = 50,
   // Read-only lines around the message ('' / [] for none).
   greeting: text = '',
   links: list = [],
@@ -546,8 +627,11 @@ component SendEmailDialog(
     ccPending: ''
     bccPending: ''
     bccOpen: false
-    // Each line's problem as Send found it, until that line changes.
-    lineErrs: { to: '', cc: '', bcc: '' }
+    // Lines changed since Send was last refused: their marks wait for the next
+    // Send, so nobody is told off while still typing an address.
+    quiet: []
+    // This email's id for the server (sedRequestId), made as the dialog opens.
+    requestId: ''
     subject: ''
     message: ''
     // The files on the email, the host's switches as { key: on }, and why the
@@ -631,7 +715,6 @@ component SendEmailDialog(
     toSuggestions: sedNotOn(suggestions, ccList, bccList)
     ccSuggestions: sedNotOn(suggestions, toList, bccList)
     bccSuggestions: sedNotOn(suggestions, toList, ccList)
-    lineErrors: sedLineErrors({ list: toList, pending: toPending }, { list: ccList, pending: ccPending }, { list: bccList, pending: bccPending }, addressMax)
     hasSkipped: skippedLeft.length > 0
     // Files and switches only when the host gives them (cf's offered-only use
     // gives neither and looks as it always did).
@@ -667,12 +750,27 @@ component SendEmailDialog(
     canSend: !nobody && !sending
     // The way out when nobody can get it is the side action: drawn as a button.
     sideVariant: nobody ? 'secondary' : 'ghost'
-    textCheck: sedTextCheck(subject, message, subjectMax, messageMax)
-    check: sedCheck(toIds, ccIds, subject, message, subjectMax, messageMax)
-    toErr: showErrors ? check.to : ''
+    // Everything Send would refuse, in the order the line beside Send names it.
+    addressLines: [
+      { key: 'to', list: toList, pending: toPending, edit: toMode == 'edit' },
+      { key: 'cc', list: ccList, pending: ccPending, edit: ccMode == 'edit' },
+      { key: 'bcc', list: bccList, pending: bccPending, edit: bccMode == 'edit' }
+    ]
+    problems: (typedMode ? sedLineProblems(addressLines, addressMax, addressTotal) : sedOfferedProblems(toIds, ccIds))
+      + sedTextProblems(subject, message, subjectMax, messageMax)
+      + (filesGiven && filesMode == 'edit' ? sedFileProblems(files, fileMax) : [])
+    // What is marked: after a refused Send, each problem still there, less a
+    // line changed since. A fixed field's mark goes at once.
+    shownProblems: showErrors ? problems |> filter(p => !(quiet |> includes(p.field))) : []
+    firstProblem: shownProblems.length > 0 ? shownProblems[0].short : ''
+    toErr: sedProblemFor(shownProblems, 'to')
+    ccErr: sedProblemFor(shownProblems, 'cc')
+    bccErr: sedProblemFor(shownProblems, 'bcc')
     toBorder: toErr != '' ? ('1px solid ' + semantic.destructive) : borders.strong
-    subjectErr: showErrors ? textCheck.subject : ''
-    messageErr: showErrors ? textCheck.message : ''
+    subjectErr: sedProblemFor(shownProblems, 'subject')
+    messageErr: sedProblemFor(shownProblems, 'message')
+    // A refused attach says why first; Send's check after.
+    filesErr: fileErr != '' ? fileErr : sedProblemFor(shownProblems, 'files')
     hasAdded: added != null
     addedButton: added != null ? sedStr(added.button) : ''
     addedText: added != null ? sedStr(added.text) : ''
@@ -693,7 +791,8 @@ component SendEmailDialog(
     // Only the answer to the last ask counts.
     answered: preview != null && preview.ask == ask
     // What Send would refuse, the first of it.
-    blockedBy: typedMode ? sedFirst([lineErrors.to, lineErrors.cc, lineErrors.bcc, textCheck.first]) : check.first
+    // The files' weight does not stop a preview.
+    blockedBy: sedProblemFor(problems |> filter(p => p.field != 'files'), '')
     previewState: blockedBy != '' ? 'blocked' : (!answered ? 'loading' : (preview.failed == true ? 'failed' : 'ready'))
     hasGreeting: greeting != ''
     hasLinks: isList(links) && links.length > 0
@@ -747,7 +846,8 @@ component SendEmailDialog(
       ccPending = ''
       bccPending = ''
       bccOpen = false
-      lineErrs = { to: '', cc: '', bcc: '' }
+      quiet = []
+      requestId = sedRequestId(nowMs(), uniqueId('send-email-request'))
       subject = ''
       message = ''
       files = []
@@ -764,9 +864,11 @@ component SendEmailDialog(
     }
     fillFrom(c) {
       if typedMode {
-        toList = emailChipsPeople(c.to)
-        ccList = emailChipsPeople(c.cc)
-        bccList = emailChipsPeople(c.bcc)
+        // An address on two lines is on the first of them only.
+        let once = sedLinesOnce(emailChipsPeople(c.to), emailChipsPeople(c.cc), emailChipsPeople(c.bcc))
+        toList = once.to
+        ccList = once.cc
+        bccList = once.bcc
         bccOpen = bccList.length > 0
       } else {
         toIds = sedIds(c.to)
@@ -799,32 +901,32 @@ component SendEmailDialog(
     }
     setTo(v) {
       toList = v
-      lineErrs = { ...lineErrs, to: '' }
+      quiet = quiet + ['to']
       touched = true
     }
     setCc(v) {
       ccList = v
-      lineErrs = { ...lineErrs, cc: '' }
+      quiet = quiet + ['cc']
       touched = true
     }
     setBcc(v) {
       bccList = v
-      lineErrs = { ...lineErrs, bcc: '' }
+      quiet = quiet + ['bcc']
       touched = true
     }
     typeTo(v) {
       toPending = v
-      lineErrs = { ...lineErrs, to: '' }
+      quiet = quiet + ['to']
       typedIn(v)
     }
     typeCc(v) {
       ccPending = v
-      lineErrs = { ...lineErrs, cc: '' }
+      quiet = quiet + ['cc']
       typedIn(v)
     }
     typeBcc(v) {
       bccPending = v
-      lineErrs = { ...lineErrs, bcc: '' }
+      quiet = quiet + ['bcc']
       typedIn(v)
     }
     typedIn(v) {
@@ -892,7 +994,9 @@ component SendEmailDialog(
       resending = true
       tab = 'edit'
       showErrors = false
-      lineErrs = { to: '', cc: '', bcc: '' }
+      quiet = []
+      // Resend… is a new email, so it has an id of its own.
+      requestId = sedRequestId(nowMs(), uniqueId('send-email-request'))
       if typedMode {
         toList = emailChipsPeople([{ email: r.email, name: r.name }])
         ccList = []
@@ -935,29 +1039,13 @@ component SendEmailDialog(
     // Puts the addresses still in the fields on their lines. Only once
     // lineErrors has nothing against them.
     takeTyped() {
-      toList = emailChipsWithPending(toList, toPending, suggestions)
-      ccList = emailChipsWithPending(ccList, ccPending, suggestions)
-      bccList = emailChipsWithPending(bccList, bccPending, suggestions)
+      let once = sedLinesOnce(emailChipsWithPending(toList, toPending, suggestions), emailChipsWithPending(ccList, ccPending, suggestions), emailChipsWithPending(bccList, bccPending, suggestions))
+      toList = once.to
+      ccList = once.cc
+      bccList = once.bcc
       toPending = ''
       ccPending = ''
       bccPending = ''
-    }
-    // Send when addresses are typed: the same click checks, and an address still
-    // in a field goes with the rest.
-    sendTyped() {
-      let errs = lineErrors
-      // Off first, as in send(): the same refusal twice is said twice.
-      lineErrs = { to: '', cc: '', bcc: '' }
-      showErrors = false
-      if errs.to != '' || errs.cc != '' || errs.bcc != '' || textCheck.first != '' {
-        // The fields to fix are on the Edit tab.
-        tab = 'edit'
-        lineErrs = errs
-        showErrors = true
-        return
-      }
-      takeTyped()
-      emit("send", { ...extras, to: toList, cc: ccList, bcc: bccList, subject: subject |> trim(), message: message |> trim() })
     }
     side() { emit("side") }
     showTab(v) {
@@ -988,21 +1076,29 @@ component SendEmailDialog(
       askedFor = ''
       askPreview(copyId)
     }
+    // One click checks everything (design 3.3). Refused: every problem is
+    // marked and the first named beside Send. Sent: the host answers with
+    // `sending`, then `sendError` (the form stays as typed) or `result`. The
+    // same requestId goes with every send until the dialog opens again, so a
+    // double click or a retry is one email.
     send() {
       if !canSend { return }
-      if typedMode {
-        sendTyped()
-        return
-      }
-      if check.first != '' {
+      // Off first, so the same refusal twice is said twice (Vector #987).
+      quiet = []
+      showErrors = false
+      if problems.length > 0 {
         // The fields to fix are on the Edit tab.
         tab = 'edit'
-        // Off first, so the same refusal twice is said twice (Vector #987).
-        showErrors = false
         showErrors = true
         return
       }
-      emit("send", { ...extras, to: toIds, cc: ccIds, subject: subject |> trim(), message: message |> trim() })
+      if typedMode {
+        // An address still in a field goes with the rest.
+        takeTyped()
+        emit("send", { ...extras, requestId: requestId, to: toList, cc: ccList, bcc: bccList, subject: subject |> trim(), message: message |> trim() })
+        return
+      }
+      emit("send", { ...extras, requestId: requestId, to: toIds, cc: ccIds, subject: subject |> trim(), message: message |> trim() })
     }
   }
 
@@ -1097,19 +1193,19 @@ component SendEmailDialog(
                       block {
                         layout: vertical, gap: 12px
                         data-testid: 'send-email-lines'
-                        SendEmailAddressLine(label: 'To', mode: toMode, people: toList, pending: toPending, suggestions: toSuggestions, field: 'send-email-to', errorMessage: lineErrs.to, max: addressMax, actionLabel: toAction, disabled: sending, labelWidth: labelWidth, chipBackground: chipBg) {
+                        SendEmailAddressLine(label: 'To', mode: toMode, people: toList, pending: toPending, suggestions: toSuggestions, field: 'send-email-to', errorMessage: toErr, max: addressMax, actionLabel: toAction, disabled: sending, labelWidth: labelWidth, chipBackground: chipBg) {
                           on change(v): setTo(v)
                           on pending(v): typeTo(v)
                           on action: openBcc()
                         }
-                        SendEmailAddressLine(label: 'Cc', mode: ccMode, people: ccList, pending: ccPending, suggestions: ccSuggestions, field: 'send-email-cc', errorMessage: lineErrs.cc, max: addressMax, actionLabel: ccAction, disabled: sending, labelWidth: labelWidth, chipBackground: chipBg) {
+                        SendEmailAddressLine(label: 'Cc', mode: ccMode, people: ccList, pending: ccPending, suggestions: ccSuggestions, field: 'send-email-cc', errorMessage: ccErr, max: addressMax, actionLabel: ccAction, disabled: sending, labelWidth: labelWidth, chipBackground: chipBg) {
                           on change(v): setCc(v)
                           on pending(v): typeCc(v)
                           on action: openBcc()
                         }
                         block {
                           visibility: bccShown
-                          SendEmailAddressLine(label: 'Bcc', mode: bccMode, people: bccList, pending: bccPending, suggestions: bccSuggestions, field: 'send-email-bcc', errorMessage: lineErrs.bcc, max: addressMax, disabled: sending, labelWidth: labelWidth, chipBackground: chipBg) {
+                          SendEmailAddressLine(label: 'Bcc', mode: bccMode, people: bccList, pending: bccPending, suggestions: bccSuggestions, field: 'send-email-bcc', errorMessage: bccErr, max: addressMax, disabled: sending, labelWidth: labelWidth, chipBackground: chipBg) {
                             on change(v): setBcc(v)
                             on pending(v): typeBcc(v)
                           }
@@ -1378,7 +1474,7 @@ component SendEmailDialog(
 
                   block {
                     visibility: showFiles
-                    SendEmailFiles(files: files, mode: filesMode, error: fileErr, labelWidth: labelWidth, background: detailsBg, disabled: sending, compact: bleed) {
+                    SendEmailFiles(files: files, mode: filesMode, error: filesErr, labelWidth: labelWidth, background: detailsBg, disabled: sending, compact: bleed) {
                       on open(i): openFile(i)
                       on remove(i): removeFile(i)
                       on attach: attachFile()
@@ -1439,7 +1535,16 @@ component SendEmailDialog(
             Button(label: sideLabel, variant: sideVariant, iconLeft: sideIcon, disabled: sending) { on click: side() }
           }
           // On a phone the receipt list's Done takes the whole row (the mockup's).
-          block { grow: !doneFills }
+          // In compose, the room is the line naming the first problem Send
+          // found (design 3.3), the field's own words shortened.
+          block {
+            grow: !doneFills
+            min-width: 0px
+            // The row stretches it to the buttons' height: the words in its middle.
+            layout: vertical, justify: center
+            data-testid: 'send-email-first'
+            ErrorLine(message: phase == 'compose' ? firstProblem : '', name: 'send-email-first', size: 'caption')
+          }
           block {
             visibility: phase != 'sent'
             Button(label: 'Cancel', variant: 'secondary', disabled: sending) { on click: cancel() }

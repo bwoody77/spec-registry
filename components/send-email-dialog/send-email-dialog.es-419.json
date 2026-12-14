@@ -87,8 +87,16 @@
     "value": "Escriba un asunto.",
     "draft": true
   },
+  "Files are over {limit}": {
+    "value": "Los archivos superan {limit}",
+    "draft": true
+  },
   "Files can be {limit} in all, so {name} was not attached.": {
     "value": "Los archivos pueden sumar {limit} en total, así que no se adjuntó {name}.",
+    "draft": true
+  },
+  "Files can be {limit} in all. Remove one to send.": {
+    "value": "Los archivos pueden sumar {limit} en total. Quite uno para enviar.",
     "draft": true
   },
   "From": {
@@ -105,6 +113,10 @@
   },
   "Keep the message under {messageMax} characters.": {
     "value": "El mensaje debe tener menos de {messageMax} caracteres.",
+    "draft": true
+  },
+  "Keep the subject on one line.": {
+    "value": "Escriba el asunto en una sola línea.",
     "draft": true
   },
   "Keep the subject under {subjectMax} characters.": {
@@ -125,6 +137,26 @@
   },
   "Message": {
     "value": "Mensaje",
+    "draft": true
+  },
+  "Message is empty": {
+    "value": "El mensaje está vacío",
+    "draft": true
+  },
+  "Message is too long": {
+    "value": "El mensaje es demasiado largo",
+    "draft": true
+  },
+  "More than {totalMax} addresses in all": {
+    "value": "Más de {totalMax} direcciones en total",
+    "draft": true
+  },
+  "No more than {max} addresses on this line.": {
+    "value": "No más de {max} direcciones en esta línea.",
+    "draft": true
+  },
+  "No more than {totalMax} addresses in all.": {
+    "value": "No más de {totalMax} direcciones en total.",
     "draft": true
   },
   "Nobody": {
@@ -215,6 +247,18 @@
     "value": "Asunto",
     "draft": true
   },
+  "Subject has a line break": {
+    "value": "El asunto tiene un salto de línea",
+    "draft": true
+  },
+  "Subject is empty": {
+    "value": "El asunto está vacío",
+    "draft": true
+  },
+  "Subject is too long": {
+    "value": "El asunto es demasiado largo",
+    "draft": true
+  },
   "The preview didn't load. You can still send.": {
     "value": "La vista previa no se cargó. Aún puedes enviar.",
     "draft": true
@@ -223,8 +267,24 @@
     "value": "Para",
     "draft": true
   },
+  "To needs an address": {
+    "value": "Para necesita una dirección",
+    "draft": true
+  },
+  "To needs someone": {
+    "value": "Para necesita a alguien",
+    "draft": true
+  },
   "Try again": {
     "value": "Intentar de nuevo",
+    "draft": true
+  },
+  "{line} has more than {max} addresses": {
+    "value": "{line} tiene más de {max} direcciones",
+    "draft": true
+  },
+  "“{v}” isn't a valid address": {
+    "value": "“{v}” no es una dirección válida",
     "draft": true
   }
 }
