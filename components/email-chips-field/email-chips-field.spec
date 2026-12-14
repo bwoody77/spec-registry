@@ -358,7 +358,7 @@ component EmailChipsField(
       background: token.input-bg
       layout: horizontal, gap: 6px, align: center, wrap
       each people as p (p.email) {
-        RemovableChip(label: sm ? emailPersonLabel(p) : emailPersonShort(p), value: p.email, shape: 'pill', tone: 'neutral', background: chipBackground, removeLabel: "Remove {emailPersonLabel(p)}", disabled: disabled) {
+        RemovableChip(label: sm ? emailPersonLabel(p) : emailPersonShort(p), value: p.email, shape: 'pill', tone: 'neutral', labelLevel: type.body-sm, background: chipBackground, removeLabel: "Remove {emailPersonLabel(p)}", disabled: disabled) {
           on remove(v): removeAt(v)
         }
       }
@@ -390,7 +390,7 @@ component EmailChipsField(
       block {
         visibility: hasAction
         padding: '0 6px 0 0'
-        Button(label: actionLabel, variant: 'link', size: 'sm', disabled: disabled) { on click: emit("action") }
+        Button(label: actionLabel, variant: 'link', disabled: disabled) { on click: emit("action") }
       }
     }
     // Over what is under the field, as wide as the box.
@@ -423,7 +423,7 @@ component EmailChipsField(
           block {
             min-width: 0px
             layout: horizontal, gap: 8px, align: center, wrap
-            text(emailChipsStr(s.name) != '' ? s.name : s.email) { color: semantic.text-primary, style: type.body-sm }
+            text(emailChipsStr(s.name) != '' ? s.name : s.email) { color: semantic.text-primary, style: type.body-md }
             text(emailChipsStr(s.about)) { visibility: emailChipsStr(s.about) != '', color: semantic.text-tertiary, style: type.body-sm }
           }
           block {
@@ -435,6 +435,6 @@ component EmailChipsField(
         }
       }
     }
-    ErrorLine(message: shownMsg, name: field, size: 'caption')
+    ErrorLine(message: shownMsg, name: field, level: type.body-sm)
   }
 }
