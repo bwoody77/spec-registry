@@ -52,7 +52,17 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
                      // and Backspace/Delete erase a committed segment; leaving
                      // the field with the date erased sends ''. Off by
                      // default: a required date keeps what it holds, as before.
-                     clearable: boolean = false) {
+                     clearable: boolean = false,
+                     // Below 768px the closed field is drawn at least 44px
+                     // tall, a finger-high target on a phone form (Vector
+                     // #7405, see `touchTall`). From 768px up, and for every
+                     // caller that leaves it off, nothing changes. The field
+                     // grows, unlike Button's invisible tap box.
+                     touch: boolean = false) {
+  // `touch`'s threshold: the same 768px Button's `touch` turns off at. One
+  // MediaQueryList is shared by every component asking it (breakpoints.ts).
+  @viewport { md: 768px }
+
   @state {
     open: false
     viewYear: 2026
@@ -178,10 +188,17 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
     // children instead (triggerAlign) and the button takes the row's height
     // whatever the box model; the date area centers its own text. "md" keeps
     // the centered row and the button's 36 floor, exactly as before.
-    triggerMinHeight: isInline ? 'auto' : (size == "sm" ? '30px' : '36px')
-    calMinHeight: size == "sm" || isInline ? 'auto' : '36px'
-    triggerAlign: isInline ? 'center' : (size == "sm" ? 'stretch' : 'center')
-    fieldPad: isInline ? '0px 2px' : (size == "sm" ? '0px 8px' : spacing.2)
+    //
+    // `touch` below 768px (Vector #7405) takes "sm"'s shape at a 44px floor:
+    // the row stretches its children, so the calendar button's divider runs
+    // the full height, the date area drops its vertical padding and centers
+    // the segments, and 44 is the whole field under a global border-box
+    // (Vector), 44 + 2×border in a content-box app.
+    touchTall: touch && !md && !isInline
+    triggerMinHeight: isInline ? 'auto' : (touchTall ? '44px' : (size == "sm" ? '30px' : '36px'))
+    calMinHeight: size == "sm" || isInline || touchTall ? 'auto' : '36px'
+    triggerAlign: isInline ? 'center' : (size == "sm" || touchTall ? 'stretch' : 'center')
+    fieldPad: isInline ? '0px 2px' : (size == "sm" ? '0px 8px' : (touchTall ? '0px ' + spacing.2 : spacing.2))
 
     valueISO: value != "" ? toISODate(value, format) : ""
     displayValue: value != "" ? value : ""
