@@ -1,3 +1,4 @@
+@extern { focusNextField } from "@spec/components/field-next.js"
 // Input — form text input with label, prefix/suffix, leading icon, trailing icon, segmented unit, error state, focus ring
 component TextInput(
   type: string = "text",
@@ -30,6 +31,20 @@ component TextInput(
   // sat before a closed PIN step's password inputs, Chrome read it as the
   // username, and filled the editor's saved login email into it).
   autocomplete: string = "",
+  // The keyboard's action key (bwoody77/discgolf#116). "next" asks for Next,
+  // and Next moves the cursor to the following text box in reading order,
+  // past buttons and chips, with the keyboard kept up: a list of boxes typed
+  // one after another (ParFlight's feet for each hole). The web sets
+  // `enterkeyhint` and moves on Enter (field-next.ts); Android raises
+  // ImeAction.Next; iOS adds Next beside Done in the bar over the keyboard,
+  // and labels a text keyboard's return key Next. Give the last box of the
+  // run "done", so its key is Done and closes the keyboard: left off, Android
+  // shows Go there (this component always listens for keys) and the keyboard
+  // stays up (bwoody77/discgolf#130); iOS shows Done alone in the bar over
+  // any field that did not ask for Next. "" (the default) says nothing, so
+  // every field that never asked is exactly as before. A one-line field only:
+  // a textarea's Enter is a new line.
+  enterKeyHint: string = "",
   label: text = "",
   placeholder: text = "",
   value: string = "",
@@ -155,6 +170,8 @@ component TextInput(
     // of one. The one-line input only: the textArea primitive takes no
     // `autocomplete`, and Chrome never reads a textarea as a username.
     autocompleteAttr: autocomplete != "" ? autocomplete : null
+    // null, not "": the attribute is absent unless asked for.
+    enterKeyHintAttr: enterKeyHint != "" ? enterKeyHint : null
     testIdAttr: testId != "" ? testId : null
     autoFocusAttr: autoFocus ? "true" : null
 
@@ -310,6 +327,14 @@ component TextInput(
         errWords = words
       }
     }
+    // The caller's keydown first, as before; then, for a field that asked for
+    // Next, a plain Enter moves to the next text box (field-next.ts).
+    handleKeyDown(e) {
+      emit("keydown", e)
+      if enterKeyHint == "next" {
+        focusNextField(e)
+      }
+    }
     handleFocus() {
       focused = true
       emit("focus")
@@ -451,6 +476,7 @@ component TextInput(
               maxLength: maxLengthAttr
               autocomplete: autocompleteAttr
               focus: autoFocus
+              enterKeyHint: enterKeyHintAttr
               disabled: disabled
               readonly: readonly
               border: "none"
@@ -463,7 +489,7 @@ component TextInput(
               on input: emit("change", value)
               on focus: handleFocus()
               on blur: handleBlur()
-              on key-down(e): emit("keydown", e)
+              on key-down(e): handleKeyDown(e)
             }
           }
         }
