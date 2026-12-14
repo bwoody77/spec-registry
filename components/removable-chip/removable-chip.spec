@@ -37,6 +37,9 @@ component RemovableChip(
   // surface-sunken is not a platform token, so a registry component may not
   // assume it (data-grid-spec's `groupBackground` note).
   background:  string  = '',
+  // The label's TYPE LEVEL (avento-apps#295): `type.body-sm` where the chip
+  // stands for a value in a form. '' (the default) is label-sm-strong.
+  labelLevel:  string  = '',
   // When true the label is its own button and emits `pick`. When false it is
   // inert text and the ✕ is the chip's only action.
   clickable:   boolean = false,
@@ -56,6 +59,7 @@ component RemovableChip(
   disabled:    boolean = false
 ) {
   @computed {
+    chipLevel:  labelLevel != '' ? labelLevel : type.label-sm-strong
     chipRadius: shape == 'pill' ? 999px : 6px
     chipBg:     background != '' ? background : (tone == 'neutral' ? semantic.surface-raised : semantic.interactive-bg)
     chipBorder: tone == 'neutral' ? borders.default : borders.interactive
@@ -107,13 +111,13 @@ component RemovableChip(
           overflow: 'hidden'
           on click: emit("pick", value)
           on hover { opacity: hoverOpacity }
-          text(label) { color: chipFg, style: type.label-sm-strong, white-space: 'nowrap', min-width: 0px, overflow: 'hidden', text-overflow: 'ellipsis' }
+          text(label) { color: chipFg, style: chipLevel, white-space: 'nowrap', min-width: 0px, overflow: 'hidden', text-overflow: 'ellipsis' }
         }
       }
       _ -> {
         text(label) {
           color: chipFg
-          style: type.label-sm-strong
+          style: chipLevel
           white-space: 'nowrap'
           min-width: 0px
           overflow: 'hidden'
