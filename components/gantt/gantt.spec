@@ -329,6 +329,39 @@ fn gntBars(vis: list, axis: list, barH: number, selected: string) -> list {
   return out
 }
 
+// The stretch grip's touch box below md (spec#534): from 4px inside a bar's
+// end to 40px past it, and 22px above and below the bar's middle. Each side
+// stops short of any other bar, so a neighbour that starts close after this one
+// (or runs above or below the strip) keeps its own touches whichever comes
+// first in the data. It also stops at the axis's end and the body's bottom,
+// where it would add scroll to the pane. Above the first row it may reach under
+// the sticky day heads, which cover it and add no scroll.
+fn gntGrips(bars: list, axisW: number, bodyH: number) -> list {
+  let out = []
+  for b in bars {
+    let end = b.x + b.w
+    let mid = b.y + b.h / 2
+    let reach = max(0, min(40, axisW - end))
+    let up = 22
+    let down = max(0, min(22, bodyH - mid))
+    // A bar across the strip, above or below this one: that side stops at it.
+    for o in bars {
+      if o.key != b.key && o.x < end && o.x + o.w > end - 4 {
+        if o.y + o.h <= b.y { up = min(up, mid - (o.y + o.h)) }
+        if o.y >= b.y + b.h { down = min(down, o.y - mid) }
+      }
+    }
+    // A bar starting at or after this one's end, level with the box: it stops before it.
+    for o in bars {
+      if o.key != b.key && o.x >= end && o.y < mid + down && o.y + o.h > mid - up {
+        reach = min(reach, o.x - end)
+      }
+    }
+    push(out, { ...b, gripW: max(8, 4 + reach), gripUp: max(b.h / 2, up), gripDown: max(b.h / 2, down) })
+  }
+  return out
+}
+
 // The outlined stretch where two bars of one row run at the same time.
 fn gntClashes(vis: list, axis: list) -> list {
   let out = []
@@ -524,7 +557,7 @@ component Gantt(
     headH: dayH + (length(bands) > 0 ? 22 : 0)
     vis:   gntRows(rows, closedIds, rowH, groupH)
     bodyH: gntHeight(vis)
-    bars:  gntBars(vis, axis, barH, selected)
+    bars:  gntGrips(gntBars(vis, axis, barH, selected), axisW, bodyH)
     based: bars |> filter(b => b.based)
     summaries: compact ? [] : gntSummaries(vis, axis)
     arrows: compact ? [] : gntArrows(links, bars)
@@ -1059,6 +1092,8 @@ component GanttBar(bar: object = null, axis: list = [], movable: boolean = false
     dx: 0
     dw: 0
   }
+  // A mouse's width: the stretch grip is a finger's box below it (spec#534).
+  @viewport { md: 768px }
   @computed {
     x: (bar.x + dx) + 'px'
     y: bar.topCss
@@ -1074,6 +1109,14 @@ component GanttBar(bar: object = null, axis: list = [], movable: boolean = false
     canMove: movable && !bar.fixed
     canSize: movable && resizable && !bar.fixed
     hand: canMove ? 'grab' : 'pointer'
+    // The stretch grip, from 4px inside the end. With a mouse (md and up) it is
+    // 8px by the bar's height. Below md, and always on iOS and Android, a finger
+    // gets `gntGrips`' box: out past the end and above and below the bar, never
+    // further in, so the part of the bar that moves it is as large as ever.
+    gripRight: md ? '-4px' : (4 - bar.gripW) + 'px'
+    gripWide:  (md ? 8 : bar.gripW) + 'px'
+    gripTop:   (md ? 0 : bar.h / 2 - bar.gripUp) + 'px'
+    gripTall:  (md ? bar.h : bar.gripUp + bar.gripDown) + 'px'
   }
   @actions {
     move(d) {
@@ -1126,10 +1169,10 @@ component GanttBar(bar: object = null, axis: list = [], movable: boolean = false
       true -> {
         block {
           position: 'absolute'
-          top: 0px
-          right: -4px
-          width: 8px
-          height: 100%
+          top: gripTop
+          right: gripRight
+          width: gripWide
+          height: gripTall
           cursor: 'ew-resize'
           data-gantt-grip: bar.id
           on drag(d): stretch(d)
