@@ -1706,8 +1706,12 @@ component SendEmailFiles(
               text(sedFileSize(f.size_bytes)) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
             }
             Button(label: 'Open', variant: 'link', size: 'sm', ariaLabel: "Open {f.filename}", touch: true) { on click: emit("open", i) }
+            // Below 768px Remove's `touch` box is 44px wide (Button 0.16.1,
+            // spec#538): it reaches about 12px past the xs x on each side, so
+            // 4px more than the chip's 8px gap keeps it off Open's face.
             block {
               visibility: editable
+              margin-left: responsive(4px, md: 0px)
               Button(label: "Remove {f.filename}", iconOnly: 'x', variant: 'ghost', size: 'xs', disabled: disabled, touch: true) { on click: emit("remove", i) }
             }
           }
