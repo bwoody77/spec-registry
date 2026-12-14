@@ -837,6 +837,9 @@ component SendEmailDialog(
     bleed: !sm
     // On a phone the receipt list's Done takes the whole footer row.
     doneFills: bleed && phase == 'sent' && receiptMode
+    // On a phone Cancel and Send fill it, 44px high, under the line naming the
+    // first problem (the mockup's). With a third button there is no room.
+    sendFills: bleed && phase == 'compose' && !hasSide
     // On a phone: two lines a row, when the table is too wide for one.
     stackCells: bleed && details != null ? sedStackCells(details.columns, details.rows) : []
     stacked: stackCells.length > 0
@@ -1556,36 +1559,46 @@ component SendEmailDialog(
 
         // The footer: sticky at the bottom of Modal's scrolling body.
         SendEmailDialogFooter(pinned: bleed, endId: footEndId) {
-          block {
-            visibility: hasSide && phase == 'compose'
-            Button(label: sideLabel, variant: sideVariant, iconLeft: sideIcon, disabled: sending) { on click: side() }
-          }
-          // On a phone the receipt list's Done takes the whole row (the mockup's).
-          // In compose, the room is the line naming the first problem Send
-          // found (design 3.3), the field's own words shortened.
-          block {
-            grow: !doneFills
-            min-width: 0px
-            // The row stretches it to the buttons' height: the words in its middle.
-            layout: vertical, justify: center
-            data-testid: 'send-email-first'
-            ErrorLine(message: phase == 'compose' ? firstProblem : '', name: 'send-email-first', level: type.body-sm)
-          }
-          block {
-            visibility: phase != 'sent'
-            Button(label: 'Cancel', variant: 'secondary', disabled: sending) { on click: cancel() }
-          }
-          block {
-            visibility: phase == 'compose'
-            Button(label: sendLabel, variant: 'primary', iconLeft: 'mail', disabled: nobody, loading: sending, loadingLabel: 'Sending…') { // lint-ok: disabled-not-validation — nobody is offered at all, so no edit can make it sendable; nobodyText says why
-              on click: send()
+          match sendFills {
+            true -> {
+              SendEmailPhoneButtons(problem: firstProblem, sendLabel: sendLabel, nobody: nobody, sending: sending) {
+                on cancel: cancel()
+                on send: send()
+              }
             }
-          }
-          block {
-            visibility: phase == 'sent'
-            grow: doneFills
-            // On a phone's receipt list Done fills the width at a 44px height.
-            Button(label: 'Done', variant: 'primary', fullWidth: doneFills, size: doneFills ? 'lg' : 'md') { on click: close() }
+            _ -> {
+              block {
+                visibility: hasSide && phase == 'compose'
+                Button(label: sideLabel, variant: sideVariant, iconLeft: sideIcon, disabled: sending, touch: true) { on click: side() }
+              }
+              // On a phone the receipt list's Done takes the whole row (the mockup's).
+              // In compose, the room is the line naming the first problem Send
+              // found (design 3.3), the field's own words shortened.
+              block {
+                grow: !doneFills
+                min-width: 0px
+                // The row stretches it to the buttons' height: the words in its middle.
+                layout: vertical, justify: center
+                data-testid: 'send-email-first'
+                ErrorLine(message: phase == 'compose' ? firstProblem : '', name: 'send-email-first', level: type.body-sm)
+              }
+              block {
+                visibility: phase != 'sent'
+                Button(label: 'Cancel', variant: 'secondary', disabled: sending, touch: true) { on click: cancel() }
+              }
+              block {
+                visibility: phase == 'compose'
+                Button(label: sendLabel, variant: 'primary', iconLeft: 'mail', disabled: nobody, loading: sending, loadingLabel: 'Sending…', touch: true) { // lint-ok: disabled-not-validation — nobody is offered at all, so no edit can make it sendable; nobodyText says why
+                  on click: send()
+                }
+              }
+              block {
+                visibility: phase == 'sent'
+                grow: doneFills
+                // On a phone's receipt list Done fills the width at a 44px height.
+                Button(label: 'Done', variant: 'primary', fullWidth: doneFills, size: doneFills ? 'lg' : 'md') { on click: close() }
+              }
+            }
           }
         }
         // The end of the content, for the footer's line: one pixel high, it
@@ -1970,6 +1983,37 @@ component SendEmailPreview(
 
     // The same refusal the Edit tab shows: Send works from here too.
     ErrorBox(message: sendError, name: 'send-email-preview-error', compact: true)
+  }
+}
+
+// A phone's footer while writing, as the mockup draws it: the line naming the
+// first problem Send found, over Cancel and Send at equal width, 44px high.
+// Emits cancel() and send().
+component SendEmailPhoneButtons(problem: text = '', sendLabel: text = '', nobody: boolean = false, sending: boolean = false) {
+  block {
+    grow: true
+    min-width: 0px
+    layout: vertical
+    block {
+      data-testid: 'send-email-first'
+      padding: problem != '' ? '0 0 8px 0' : '0'
+      ErrorLine(message: problem, name: 'send-email-first', level: type.body-sm)
+    }
+    block {
+      layout: horizontal, gap: 8px
+      block {
+        grow: true
+        min-width: 0px
+        Button(label: 'Cancel', variant: 'secondary', size: 'lg', fullWidth: true, disabled: sending) { on click: emit("cancel") }
+      }
+      block {
+        grow: true
+        min-width: 0px
+        Button(label: sendLabel, variant: 'primary', size: 'lg', fullWidth: true, iconLeft: 'mail', disabled: nobody, loading: sending, loadingLabel: 'Sending…') { // lint-ok: disabled-not-validation — nobody is offered at all, so no edit can make it sendable; nobodyText says why
+          on click: emit("send")
+        }
+      }
+    }
   }
 }
 
