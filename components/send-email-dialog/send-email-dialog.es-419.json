@@ -219,6 +219,10 @@
     "value": "Quitar a {p.name}",
     "draft": true
   },
+  "Replies to": {
+    "value": "Responder a",
+    "draft": true
+  },
   "Resend to {address}": {
     "value": "Reenviar a {address}",
     "draft": true

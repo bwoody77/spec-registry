@@ -39,7 +39,8 @@
 //     fields?: { to, cc, bcc, attachments, options: 'edit' | 'locked' | 'hidden' },
 //     details?: { facts: [{ label, value }], columns: [text], rows: [[text]] },
 //     attachments?: [{ ref, filename, content_type, size_bytes }],
-//     options?: [{ key, label, value? }] }
+//     options?: [{ key, label, value? }],
+//     replyTo?: 'address' | { name?, email } }
 // and when `addresses` is 'typed', `to`, `cc` and `bcc` are each
 //   [{ email, name?, userId? }]
 // with `cc` who IS on Cc, not who may be. `fields` says what the person may do
@@ -60,6 +61,8 @@
 // (sedFilesTooBig, the one rule). Open emits `open(file)`: the host opens it.
 // `options` are the host's switches ("Include a Pay online link"), a box each
 // under the message, on when `value` is true.
+// `replyTo` is where a reply goes (design 3.2), usually the sender: a
+// read-only "Replies to" line under the files.
 // `delivery: 'separate'` also says so in the form: "Sent as: A separate email to
 // each person" (design 3.4); 'shared' says nothing.
 //
@@ -196,6 +199,13 @@ fn sedLineMode(fields: any, line: string) -> string {
 fn sedNotOn(people: any, a: any, b: any) -> list {
   if !isList(people) { return [] }
   return people |> filter(p => !emailChipsHas(a, p.email) && !emailChipsHas(b, p.email))
+}
+
+// Where a reply goes, as a line of people: an address, or { name?, email }.
+fn sedReplyTo(v: any) -> list {
+  if v == null { return [] }
+  if typeOf(v) == 'string' { return emailTrim(v) == '' ? [] : [{ email: emailTrim(v) }] }
+  return sedStr(v.email) |> trim() == '' ? [] : [v]
 }
 
 // A locked line's people, as text.
@@ -725,6 +735,7 @@ component SendEmailDialog(
     optionsGiven: options.length > 0
     optionsMode: sedLineMode(fields, 'options')
     showOptions: optionsGiven && optionsMode != 'hidden'
+    replyTo: hasContent ? sedReplyTo(content.replyTo) : []
     // A hidden field is sent as the host filled it, as the lines are.
     extras: sedSendExtras(filesGiven, files, optionsGiven, optionValues)
     extrasKey: sedExtrasKey(files, optionValues)
@@ -1481,6 +1492,9 @@ component SendEmailDialog(
                     }
                   }
 
+                  // Where a reply goes: the app's, read-only (design 3.2).
+                  SendEmailLockedLine(label: 'Replies to', people: replyTo, shown: replyTo.length > 0, labelWidth: labelWidth, testId: 'send-email-reply-to')
+
                   // The host empties sendError as each send starts, so a repeat is spoken.
                   ErrorBox(message: sendError, name: 'send-email-error', compact: true)
                 }
@@ -1543,7 +1557,7 @@ component SendEmailDialog(
             // The row stretches it to the buttons' height: the words in its middle.
             layout: vertical, justify: center
             data-testid: 'send-email-first'
-            ErrorLine(message: phase == 'compose' ? firstProblem : '', name: 'send-email-first', size: 'caption')
+            ErrorLine(message: phase == 'compose' ? firstProblem : '', name: 'send-email-first', size: 'sm')
           }
           block {
             visibility: phase != 'sent'
@@ -1617,12 +1631,12 @@ component SendEmailAddressLine(
   }
 }
 
-// A line the host locked: who is on it, as text.
-component SendEmailLockedLine(label: text = '', people: list = [], shown: boolean = true, labelWidth: string = '56px') {
+// A line the host locked: who is on it, as text. Also where replies go.
+component SendEmailLockedLine(label: text = '', people: list = [], shown: boolean = true, labelWidth: string = '56px', testId: string = 'send-email-locked') {
   block {
     visibility: shown
     layout: horizontal, gap: 10px, align: start
-    data-testid: 'send-email-locked'
+    data-testid: testId
     block {
       width: labelWidth
       padding: '1px 0 0 0'
