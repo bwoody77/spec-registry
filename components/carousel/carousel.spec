@@ -47,7 +47,6 @@ component Carousel(
 
   block {
     data-carousel: _cid
-    position: "relative"
     overflow: "hidden"
     user-select: "none"
 
@@ -71,13 +70,12 @@ component Carousel(
       }
     }
 
-    // Navigation dots
+    // Navigation dots: their own row under the slides, never over a photo
+    // (discgolf#140). Hidden, it takes no room.
     block {
       visibility: showDots == true && items.length > 1
-      position: "absolute"
-      bottom: 12px
-      left: 0px
-      right: 0px
+      padding-top: 8px
+      padding-bottom: 2px
       layout: horizontal, align: center, justify: center, gap: 6px
 
       each items as item, index {
@@ -90,7 +88,7 @@ component Carousel(
           border-radius: 4px
           background: match currentIndex == index {
             true -> semantic.accent,
-            _ -> "rgba(255, 255, 255, 0.5)"
+            _ -> semantic.border-strong
           }
           cursor: "pointer"
           transition: "width 200ms ease, background 200ms ease"
