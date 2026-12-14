@@ -141,7 +141,11 @@ component Autocomplete(
   // one field by (Vector #24). Empty, the default, emits no attribute, so
   // every caller that never passed one renders exactly as before. Not
   // forwarded to the wrapped TextInput: one id names one element.
-  testId: string = ""
+  testId: string = "",
+  // Forwarded to the wrapped TextInput: below 768px the field is drawn at
+  // least 44px tall, a finger-high target on a phone form (Vector #7405).
+  // Off by default, and from 768px up nothing changes.
+  touch: boolean = false
 ) {
   @state {
     query: ""
@@ -452,7 +456,7 @@ component Autocomplete(
 
       block {
         grow: true
-        TextInput(value: inputValue, placeholder: placeholder, error: error, errorMessage: errorMessage, disabled: disabled, ariaLabel: ariaLabel, trailingIcon: caretIcon) {
+        TextInput(value: inputValue, placeholder: placeholder, error: error, errorMessage: errorMessage, disabled: disabled, ariaLabel: ariaLabel, trailingIcon: caretIcon, touch: touch) {
           on change(v): handleInput(v)
           on focus: handleFocus()
           on blur: handleBlur()
