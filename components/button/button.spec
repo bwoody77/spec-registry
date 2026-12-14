@@ -20,9 +20,10 @@
 //   truncate       opt in: a label longer than the button's column ends in "…"
 //   fontSize       opt in: the label at a fixed size ('13px'), for an app whose
 //                  type scale is fixed (Vector #4819); '' reads the size's level
-//   touch          opt in: below 768px, taps land in a box at least 44px tall
-//                  centered on the button, and at least 44px wide too on an
-//                  icon-only one; it draws the same (Vector #7149, spec#538)
+//   touch          opt in: taps land in a box at least 44px tall centered on
+//                  the button, and at least 44px wide too on an icon-only one;
+//                  it draws the same (Vector #7149, spec#538). On the web below
+//                  768px, on Android at every width (spec#541)
 //
 // PRESSED IS A PAINT UNTIL YOU SAY WHAT IT MEANS.
 //   `pressed` darkens the background and insets the shadow. That is all it did:
@@ -212,16 +213,17 @@ component Button(
   // The label is two arms of a `match` (see labelArm), not one bound
   // `font-size:`, because a `font-size:` bound to '' clears the level's size.
   fontSize:     string  = "",
-  // `touch` (Vector #7149): below 768px the button takes taps in a box at
-  // least 44px tall, centered on it, so an sm button in a phone toolbar is a
-  // finger-high target while it draws exactly as before. A transparent,
-  // aria-hidden child carries it; a tap on it is a tap on the button. On a
-  // labeled button the box is as wide as the button. On an icon-only one
-  // (spec#538) it is at least 44px wide too, since an xs or sm icon button is
-  // far narrower than a finger: that box reaches past the button's sides and
-  // takes taps off a neighbor closer than about 12px for an xs one, about
-  // 9px for sm (each side reaches out half of what the button lacks of
-  // 44px). At 768px and up the child is exactly the button.
+  // `touch` (Vector #7149): the button takes taps in a box at least 44px
+  // tall, centered on it, so an sm button in a phone toolbar is a finger-high
+  // target while it draws exactly as before. On the web the box applies below
+  // 768px; on Android it applies at every width, at least 44dp each way
+  // (spec#541). On the web a transparent, aria-hidden child carries it; a tap
+  // on it is a tap on the button. On a labeled button that child is as wide
+  // as the button. On an icon-only one (spec#538) it is at least 44px wide
+  // too, since an xs or sm icon button is far narrower than a finger: that box
+  // reaches past the button's sides and takes taps off a neighbor closer than
+  // about 12px for an xs one, about 9px for sm (each side reaches out half of
+  // what the button lacks of 44px). At 768px and up, on the web, the child is exactly the button.
   // Off by default: the caller turns it on where the room around it can take
   // it (a list toolbar's padding above and below, and on an icon-only button
   // room at the sides). It does not reach past a `truncate` button, whose
