@@ -32,8 +32,19 @@ component Checkbox(
   // `data-testid` on the root element, for an end-to-end test to find this
   // one control by (Vector #24). Empty, the default, emits no attribute, so
   // every caller that never passed one renders exactly as before.
-  testId: string = ""
+  testId: string = "",
+  // `touch` (0.8.0, Vector #7463): Button's `touch`. Below 768px the checkbox
+  // and its label take taps in a box at least 44px tall and wide, centered on
+  // them, while they draw and lay out exactly as before: a transparent,
+  // aria-hidden child carries it. At 768px and up the child is the control's
+  // own box. Off by default: turn it on where there is room, about 12px above
+  // and below (and at the sides of one with no label), since the box takes
+  // taps off whatever sits closer.
+  touch: boolean = false
 ) {
+  // `touch`'s threshold, the 768px Button's turns off at.
+  @viewport { md: 768px }
+
   @computed {
     isSm:      size == "sm"
     boxSize:   isSm ? 16px : 18px
@@ -50,12 +61,16 @@ component Checkbox(
     accessibleName: ariaLabel != "" ? ariaLabel : label
     // null removes the attribute; "" would set data-testid="".
     testIdAttr: testId != "" ? testId : null
+    // `touch`: the tap box is placed against the button. '' sets no style.
+    touchPosition: touch ? "relative" : ""
+    touchMin: md ? "0px" : "44px"
   }
   button {
     disabled: disabled
     border: "none"
     background: "transparent"
     padding: 0
+    position: touchPosition
     role: "checkbox"
     aria-label: accessibleName
     aria-checked: checked
@@ -127,6 +142,22 @@ component Checkbox(
       style: labelType
       color: semantic.text-secondary
       text-align: start
+    }
+
+    // `touch`'s tap box (see the prop), out of the flow: the row lays out as
+    // before.
+    block {
+      visibility: touch
+      position: absolute
+      top: 50%
+      left: 50%
+      width: 100%
+      height: 100%
+      min-width: touchMin
+      min-height: touchMin
+      transform: "translate(-50%, -50%)"
+      aria-hidden: "true"
+      data-touch-target: "1"
     }
   }
 }
