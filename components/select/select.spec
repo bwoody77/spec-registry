@@ -88,7 +88,17 @@ fn selectTypeAheadIndex(options: list, buffer: string, current: number) -> numbe
 // Type leaves alone (the open Menu is the system's and keeps its own font).
 // Each text is two arms of a `match` (see textArm), not one bound
 // `font-size:`, because a `font-size:` bound to '' clears the level's size.
-component Select(options: array = [], value: string = "", highlight: string = "", placeholder: text = "Select...", searchable: boolean = false, disabled: boolean = false, readonly: boolean = false, label: text = "", clearable: boolean = false, clearLabel: text = "Clear selection", error: boolean = false, errorMessage: text = "", ariaLabel: text = "", autoFocus: boolean = false, size: string = "md", appearance: string = "field", testId: string = "", fontSize: string = "", valueColor: string = "") {
+//
+// `touch` (Vector #7405): below 768px the closed field is drawn at least 44px
+// tall, a finger-high target on a phone form (see `touchTall`). From 768px up,
+// and for every caller that leaves it off, the field draws exactly as before.
+// Button's `touch` adds an invisible tap box; a field grows instead, so the
+// box the finger aims at is the box it sees.
+component Select(options: array = [], value: string = "", highlight: string = "", placeholder: text = "Select...", searchable: boolean = false, disabled: boolean = false, readonly: boolean = false, label: text = "", clearable: boolean = false, clearLabel: text = "Clear selection", error: boolean = false, errorMessage: text = "", ariaLabel: text = "", autoFocus: boolean = false, size: string = "md", appearance: string = "field", testId: string = "", fontSize: string = "", valueColor: string = "", touch: boolean = false) {
+  // `touch`'s threshold: the same 768px Button's `touch` turns off at. One
+  // MediaQueryList is shared by every component asking it (breakpoints.ts).
+  @viewport { md: 768px }
+
   @state {
     open: false
     query: ""
@@ -176,8 +186,17 @@ component Select(options: array = [], value: string = "", highlight: string = ""
     // them stopped being valid CSS on the way". `select-trigger-padding.test.ts`
     // asserts the emitted value is `40px` and has been RED on main since — a
     // guard doing its job into a room with nobody in it.
-    triggerMinHeight: size == "sm" ? '30px' : '40px'
-    triggerPad: appearance == "plain" ? '0px' : (size == "sm" ? '0px 4px' : spacing.2)
+    //
+    // `touch` below 768px: a 44px floor on the same outer box, and the inner
+    // box's vertical padding dropped, as "sm" drops it, so the floor sets the
+    // height and the text and caret center in it (the inner box stretches to
+    // the row and centers its line). 44 is the whole field under a global
+    // `box-sizing: border-box` (Vector) and 44 + 2×border in a content-box
+    // app: at least 44 either way. Horizontal padding stays the size's, so
+    // the text does not move sideways.
+    touchTall: touch && !md && appearance == "field"
+    triggerMinHeight: touchTall ? '44px' : (size == "sm" ? '30px' : '40px')
+    triggerPad: appearance == "plain" ? '0px' : (size == "sm" ? '0px 4px' : (touchTall ? '0px ' + spacing.2 : spacing.2))
 
     // ── appearance: "field" (default) | "inline" (0.12.0) | "plain" (0.17.0) ─
     // Typed `string` since 0.12.2: a keyword, not copy, so `spec i18n extract`
