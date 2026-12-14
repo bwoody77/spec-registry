@@ -118,6 +118,10 @@ component TextInput(
   // one field by (Vector #24). Empty, the default, emits no attribute, so
   // every caller that never passed one renders exactly as before.
   testId: string = "",
+  // The error line's TYPE LEVEL (avento-apps#295): `type.body-sm` for a form
+  // whose other text is larger than a caption. '' (the default) is the caption
+  // level, so every existing field draws as before.
+  errorLevel: string = "",
   // Below 768px the closed field is drawn at least 44px tall, a finger-high
   // target on a phone form (Vector #7405, see `touchTall`). From 768px up, and
   // for every caller that leaves it off, nothing changes. The field grows,
@@ -150,6 +154,9 @@ component TextInput(
   }
 
   @computed {
+    // The level by name: `type` here is this component's own prop, so
+    // `type.caption` would read that and give the line no size.
+    errorStyle: errorLevel != '' ? errorLevel : 'caption'
     // The input carried NO accessible name at all: a bare <input> whose only
     // label was a sibling text node the browser never associates with it.
     // Prefer the compiler-inferred name, then this component's own rendered
@@ -553,7 +560,7 @@ component TextInput(
       aria-live: 'assertive'
       position: errPosition
       text(errWords) {
-        style: type.caption
+        style: errorStyle
         color: semantic.destructive
       }
     }
@@ -567,7 +574,7 @@ component TextInput(
       visibility: errStandInShown
       aria-hidden: 'true'
       text(errStandIn) {
-        style: type.caption
+        style: errorStyle
         color: semantic.destructive
       }
     }
