@@ -98,8 +98,17 @@ component TextInput(
   // `data-testid` on the root element, for an end-to-end test to find this
   // one field by (Vector #24). Empty, the default, emits no attribute, so
   // every caller that never passed one renders exactly as before.
-  testId: string = ""
+  testId: string = "",
+  // Below 768px the closed field is drawn at least 44px tall, a finger-high
+  // target on a phone form (Vector #7405, see `touchTall`). From 768px up, and
+  // for every caller that leaves it off, nothing changes. The field grows,
+  // unlike Button's invisible tap box. A textarea and "lg" ignore it.
+  touch: boolean = false
 ) {
+  // `touch`'s threshold: the same 768px Button's `touch` turns off at. One
+  // MediaQueryList is shared by every component asking it (breakpoints.ts).
+  @viewport { md: 768px }
+
   @state {
     focused: false
     // The error line's id, which the box's aria-describedby names. Minted
@@ -235,8 +244,17 @@ component TextInput(
     // meant measuring Select, and Select was not the height it claimed.
     // Corrected on the same branch, so the two agree again.
     //   lg: floor 54 + 0 + 2                                             → 56
-    boxPad: size == "sm" ? '0 8px' : (size == "lg" ? '0 14px' : spacing.2)
-    boxMinHeight: size == "sm" ? '30px' : (size == "lg" ? '54px' : 'auto')
+    //
+    // `touch` below 768px (Vector #7405): a 44px floor with no vertical
+    // padding, so the floor sets the height and the row centers the input and
+    // its adornments in it. 44 is the whole field under a global border-box
+    // (Vector), 44 + 2×border in a content-box app. md's own measure (25.6 +
+    // 16 + 2) is 43.6, under a finger. "lg" is taller already and keeps its
+    // own, and so does a textarea; horizontal padding stays the size's, so
+    // the text does not move.
+    touchTall: touch && !md && size != "lg" && type != "textarea"
+    boxPad: size == "sm" ? '0 8px' : (size == "lg" ? '0 14px' : (touchTall ? '0px ' + spacing.2 : spacing.2))
+    boxMinHeight: touchTall ? '44px' : (size == "sm" ? '30px' : (size == "lg" ? '54px' : 'auto'))
     // The INPUT's own text. A text control is seeded with the body-md size by
     // the compiler; an author font-size on it wins while it has a value and
     // falls back to the seed when it is '' (block-font-size.test.ts), so md
