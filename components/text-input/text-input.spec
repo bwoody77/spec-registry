@@ -70,6 +70,19 @@ component TextInput(
   // wrapper's own `on focus` handler opens its dropdown. Do NOT give it a
   // click handler — that would double-fire against the label delegation.
   trailingIcon: string = "",
+  // An opt-in trailing BUTTON inside the box at its right edge (spec#549):
+  // the icon to draw, with `trailingButtonLabel` its accessible name, and
+  // `on trailingClick` when it is pressed. Unlike `trailingIcon` it is a real
+  // `<button type="button">`: in the tab order, Enter and Space press it, and
+  // they stop there, so they never reach a key handler around the field. A
+  // mouse-down on it keeps the cursor where it was, so pressing it from a
+  // focused field does not blur the field first. With `touch` below 768px it
+  // takes taps over a 44px square and the box drops its right padding, so
+  // the square sits against the border; otherwise it is a 24px square in the
+  // padding. Autocomplete draws its phone Clear with it. '' (the default)
+  // draws nothing, so every existing field renders as before.
+  trailingButton: string = "",
+  trailingButtonLabel: text = "",
   unit: text = "",
   // "default" | "warning" | "danger" | "highlight" | "accent". `highlight` is a
   // blue ring; `accent` is the ring with the interactive-bg-strong fill inside
@@ -289,7 +302,18 @@ component TextInput(
     // own, and so does a textarea; horizontal padding stays the size's, so
     // the text does not move.
     touchTall: touch && !md && size != "lg" && type != "textarea"
-    boxPad: size == "sm" ? '0 8px' : (size == "lg" ? '0 14px' : (touchTall ? '0px ' + spacing.2 : spacing.2))
+    // `trailingButton` (spec#549). On a touch phone field the box drops its
+    // right padding so the 44px square ends at the border, and the square
+    // reaches 1px into the border above and below (the negative margins), so
+    // it adds no height to a 44px field under a global border-box either. It
+    // also takes back 8px of the row's gap: the icon already sits 14px inside
+    // its square, so the typed text gets that room.
+    hasTrailingButton: trailingButton != ""
+    touchButton: touchTall && hasTrailingButton
+    trailingButtonSize: touchButton ? '44px' : '24px'
+    trailingButtonMargin: touchButton ? '-1px 0px -1px -8px' : '0px'
+    trailingButtonName: trailingButtonLabel != "" ? trailingButtonLabel : null
+    boxPad: size == "sm" ? '0 8px' : (size == "lg" ? '0 14px' : (touchButton ? '0px 0px 0px ' + spacing.2 : (touchTall ? '0px ' + spacing.2 : spacing.2)))
     boxMinHeight: touchTall ? '44px' : (size == "sm" ? '30px' : (size == "lg" ? '54px' : 'auto'))
     // The INPUT's own text. A text control is seeded with the body-md size by
     // the compiler; an author font-size on it wins while it has a value and
@@ -354,6 +378,9 @@ component TextInput(
       focused = false
       emit("blur")
     }
+    // The trailing button's mouse-down: no focus move, so a focused field is
+    // not blurred (and a host's blur handler not run) by pressing it.
+    keepFocus(event) { event.preventDefault() }
   }
 
   // The label sits spacing.1 (4px) above the box, the same as Select and
@@ -532,6 +559,39 @@ component TextInput(
         visibility: trailingIcon != ""
         layout: horizontal, align: center
         Icon(name: trailingIcon, size: 16, color: semantic.text-tertiary)
+      }
+
+      // Trailing button (spec#549, see the prop). After the trailing icon, so
+      // a field with both reads icon, then button, then the unit segment.
+      // Enter and Space stop here: a bare `match` with no preventDefault, so
+      // the browser still turns the key into the click below.
+      // Mounted only when asked for (a `match`, as the text box above), so a
+      // field without one holds no hidden <button> a page could count.
+      match hasTrailingButton {
+        true -> {
+          button {
+            aria-label: trailingButtonName
+            layout: horizontal, align: center, justify: center
+            width: trailingButtonSize
+            min-width: trailingButtonSize
+            height: trailingButtonSize
+            margin: trailingButtonMargin
+            padding: 0px
+            border: "none"
+            border-radius: radius.sm
+            background: "transparent"
+            cursor: "pointer"
+            on mousedown(event): keepFocus(event)
+            on key-down(event): match event.key {
+              "Enter" -> event.stopPropagation(),
+              " "     -> event.stopPropagation(),
+              _ -> {}
+            }
+            on click: emit("trailingClick")
+            Icon(name: trailingButton, size: 16, color: semantic.text-tertiary)
+          }
+        },
+        _ -> {}
       }
 
       // Segmented unit (e.g. "qts", "gal") — right-aligned box with a full-height divider
