@@ -71,6 +71,10 @@ component TextInput(
   // click handler — that would double-fire against the label delegation.
   trailingIcon: string = "",
   unit: text = "",
+  // "default" | "warning" | "danger" | "highlight" | "accent". `highlight` is a
+  // blue ring; `accent` is the ring with the interactive-bg-strong fill inside
+  // it, for a value that is the user's own among values the screen worked out
+  // (Vector #7422: the customer's requested leg time among the derived ones).
   tone: string = "default",
   error: boolean = false,
   errorMessage: text = "",
@@ -381,6 +385,7 @@ component TextInput(
         _ -> match tone {
           "warning" -> semantic.warning-bg,
           "danger"  -> semantic.destructive-bg,
+          "accent"  -> semantic.interactive-bg-strong,
           // Read-only draws gray (spec#456), below error and tone so a
           // read-only field in either state still says so.
           _ -> match readonly {
@@ -395,6 +400,7 @@ component TextInput(
           "warning"   -> token.input-borderWidth + " solid " + semantic.warning,
           "danger"    -> token.input-borderWidth + " solid " + semantic.destructive,
           "highlight" -> token.input-borderWidth + " solid " + semantic.interactive,
+          "accent"    -> token.input-borderWidth + " solid " + semantic.interactive,
           _ -> match focused {
             true  -> token.input-borderWidth + " solid " + token.input-focusBorder,
             _     -> token.input-borderWidth + " solid " + token.input-border
