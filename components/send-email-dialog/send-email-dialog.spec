@@ -1775,9 +1775,22 @@ component SendEmailPreview(
     block {
       layout: grid, columns: '56px minmax(0, 1fr)', gap: '3px 10px'
       data-testid: 'send-email-heads'
+      // Each cell is a 20px-tall column, text at its top: text() takes no
+      // line-height (and a block's `line-height:` is a parse error), so the
+      // row height is the block's. `layout: vertical` makes the span a flex
+      // item, so no inherited strut can make a one-line row taller than 20px,
+      // and a label stays beside the first line of a wrapped address.
       each headLines as l (l.key) {
-        text(l.label) { color: semantic.text-secondary, style: type.body-sm, line-height: '20px' }
-        text(l.text) { color: semantic.text-primary, style: l.strong ? type.body-sm-strong : type.body-sm, line-height: '20px', overflow-wrap: 'anywhere' }
+        block {
+          layout: vertical
+          min-height: '20px'
+          text(l.label) { color: semantic.text-secondary, style: type.body-sm }
+        }
+        block {
+          layout: vertical
+          min-height: '20px'
+          text(l.text) { color: semantic.text-primary, style: l.strong ? type.body-sm-strong : type.body-sm, overflow-wrap: 'anywhere' }
+        }
       }
     }
 
