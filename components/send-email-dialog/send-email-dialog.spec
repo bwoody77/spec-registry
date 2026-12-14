@@ -61,6 +61,10 @@
 // (sedFilesTooBig, the one rule). Open emits `open(file)`: the host opens it.
 // `options` are the host's switches ("Include a Pay online link"), a box each
 // under the message, on when `value` is true.
+// TYPE (avento-apps#295): theme levels only. The title is heading-xs, a value
+// body-md, a row label, an error and secondary text body-sm, so it draws at
+// whatever sizes the app's theme gives them.
+//
 // `replyTo` is where a reply goes (design 3.2), usually the sender: a
 // read-only "Replies to" line under the files.
 // `delivery: 'separate'` also says so in the form: "Sent as: A separate email to
@@ -1145,7 +1149,7 @@ component SendEmailDialog(
             layout: horizontal, gap: 10px, align: center
             block {
               grow: true
-              text(titleText) { color: semantic.text-primary, style: type.heading-sm, letter-spacing: '-0.01em' }
+              text(titleText) { color: semantic.text-primary, style: type.heading-xs, letter-spacing: '-0.01em' }
             }
             block {
               visibility: showTabs
@@ -1162,7 +1166,7 @@ component SendEmailDialog(
 
             block {
               visibility: loading
-              text('Loading…') { color: semantic.text-tertiary, style: type.body-sm }
+              text('Loading…') { color: semantic.text-tertiary, style: type.body-md }
             }
             // The host empties loadError as each load starts, so a repeat is spoken.
             ErrorBox(message: loadError, name: 'load', compact: true)
@@ -1240,7 +1244,7 @@ component SendEmailDialog(
                           block {
                             width: 56px
                             padding: '5px 0 0 0'
-                            text('To') { color: semantic.text-secondary, style: type.label-sm }
+                            text('To') { color: semantic.text-secondary, style: type.body-sm }
                           }
                           block {
                             grow: true
@@ -1257,17 +1261,17 @@ component SendEmailDialog(
                               layout: horizontal, gap: 6px, align: center, wrap
                               data-testid: 'send-email-to'
                               each toPeople as p (p.id) {
-                                RemovableChip(label: emailPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', removeLabel: "Remove {p.name}", disabled: sending, background: chipBg) {
+                                RemovableChip(label: emailPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', labelLevel: type.body-sm, removeLabel: "Remove {p.name}", disabled: sending, background: chipBg) {
                                   on remove(v): removeTo(v)
                                 }
                               }
                               block {
                                 visibility: toPeople.length == 0
                                 padding: '2px 4px'
-                                text('Nobody') { color: semantic.text-tertiary, style: type.body-sm }
+                                text('Nobody') { color: semantic.text-tertiary, style: type.body-md }
                               }
                             }
-                            ErrorLine(message: toErr, name: 'to', size: 'caption')
+                            ErrorLine(message: toErr, name: 'to', level: type.body-sm)
                           }
                         }
 
@@ -1280,7 +1284,7 @@ component SendEmailDialog(
                           block {
                             width: 56px
                             padding: '9px 0 0 0'
-                            text('Cc') { color: semantic.text-secondary, style: type.label-sm }
+                            text('Cc') { color: semantic.text-secondary, style: type.body-sm }
                           }
                           block {
                             grow: true
@@ -1291,7 +1295,7 @@ component SendEmailDialog(
                               layout: horizontal, gap: 6px, align: center, wrap
                               data-testid: 'send-email-cc'
                               each ccPeople as p (p.id) {
-                                RemovableChip(label: emailPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', removeLabel: "Remove {p.name}", disabled: sending, background: chipBg) {
+                                RemovableChip(label: emailPersonLabel(p), value: p.id, shape: 'pill', tone: 'neutral', labelLevel: type.body-sm, removeLabel: "Remove {p.name}", disabled: sending, background: chipBg) {
                                   on remove(v): removeCc(v)
                                 }
                               }
@@ -1302,7 +1306,7 @@ component SendEmailDialog(
                                 on change(v): addCc(v)
                               }
                             }
-                            ErrorLine(message: ccErr, name: 'cc', size: 'caption')
+                            ErrorLine(message: ccErr, name: 'cc', level: type.body-sm)
                           }
                         }
                       }
@@ -1316,7 +1320,7 @@ component SendEmailDialog(
                     data-testid: 'send-email-skipped'
                     block {
                       width: labelWidth
-                      text('Not sent') { color: semantic.text-secondary, style: type.label-sm }
+                      text('Not sent') { color: semantic.text-secondary, style: type.body-sm }
                     }
                     block {
                       grow: true
@@ -1325,8 +1329,8 @@ component SendEmailDialog(
                       each skippedLeft as p (p.id ?? p.email) {
                         block {
                           layout: horizontal, gap: 6px, wrap
-                          text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.label-sm }
-                          text(p.why) { color: semantic.text-tertiary, style: type.label-sm }
+                          text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
+                          text(p.why) { color: semantic.text-tertiary, style: type.body-sm }
                         }
                       }
                     }
@@ -1340,12 +1344,12 @@ component SendEmailDialog(
                     data-testid: 'send-email-sent-as'
                     block {
                       width: labelWidth
-                      text('Sent as') { color: semantic.text-secondary, style: type.label-sm }
+                      text('Sent as') { color: semantic.text-secondary, style: type.body-sm }
                     }
                     block {
                       grow: true
                       min-width: 0px
-                      text('A separate email to each person') { color: semantic.text-primary, style: type.body-sm }
+                      text('A separate email to each person') { color: semantic.text-primary, style: type.body-md }
                     }
                   }
 
@@ -1354,13 +1358,13 @@ component SendEmailDialog(
                     block {
                       width: labelWidth
                       padding: '9px 0 0 0'
-                      text('Subject') { color: semantic.text-secondary, style: type.label-sm }
+                      text('Subject') { color: semantic.text-secondary, style: type.body-sm }
                     }
                     block {
                       grow: true
                       min-width: 0px
                       data-field: 'send-email-subject'
-                      FormField(ariaLabel: 'Subject', value: subject, field: 'subject', error: subjectErr != '', errorMessage: subjectErr) {
+                      FormField(ariaLabel: 'Subject', value: subject, field: 'subject', error: subjectErr != '', errorMessage: subjectErr, errorLevel: type.body-sm) {
                         on input(v): setSubject(v)
                         on submit: send()
                       }
@@ -1373,7 +1377,7 @@ component SendEmailDialog(
                     block {
                       width: messageLabelWidth
                       padding: messageLabelPadding
-                      text('Message') { color: semantic.text-secondary, style: type.label-sm }
+                      text('Message') { color: semantic.text-secondary, style: type.body-sm }
                     }
                     block {
                       grow: true
@@ -1381,9 +1385,9 @@ component SendEmailDialog(
                       layout: vertical, gap: 6px
                       block {
                         visibility: hasGreeting
-                        text(greeting) { color: semantic.text-tertiary, style: type.body-sm }
+                        text(greeting) { color: semantic.text-tertiary, style: type.body-md }
                       }
-                      FormField(ariaLabel: 'Message', inputType: 'textarea', value: message, field: 'message', error: messageErr != '', errorMessage: messageErr) {
+                      FormField(ariaLabel: 'Message', inputType: 'textarea', value: message, field: 'message', error: messageErr != '', errorMessage: messageErr, errorLevel: type.body-sm) {
                         on input(v): setMessage(v)
                       }
                       // The host's switches, as the mockup draws them: a box each.
@@ -1406,9 +1410,9 @@ component SendEmailDialog(
                           border: borders.strong
                           border-radius: 6px
                           padding: '2px 10px'
-                          text(addedButton) { color: semantic.text-primary, style: type.label-sm-strong }
+                          text(addedButton) { color: semantic.text-primary, style: type.body-sm-strong }
                         }
-                        text(addedText) { color: semantic.text-secondary, style: type.body-sm }
+                        text(addedText) { color: semantic.text-secondary, style: type.body-md }
                       }
                       // What every copy says about its subject, read-only.
                       block {
@@ -1423,8 +1427,8 @@ component SendEmailDialog(
                           visibility: hasFacts
                           layout: grid, columns: 'max-content minmax(0, 1fr)', gap: '2px 12px'
                           each facts as fa (fa.label) {
-                            text(fa.label) { color: semantic.text-tertiary, style: type.label-sm }
-                            text(fa.value) { color: semantic.text-primary, style: type.label-sm }
+                            text(fa.label) { color: semantic.text-tertiary, style: type.body-sm }
+                            text(fa.value) { color: semantic.text-primary, style: type.body-sm }
                           }
                         }
                         // One line a row; on a phone, two (sedStackCells). A
@@ -1440,14 +1444,14 @@ component SendEmailDialog(
                                   layout: horizontal, gap: '0px 6px', justify: between, wrap
                                   block {
                                     layout: horizontal, gap: 4px
-                                    text(c.label) { visibility: c.label != '', color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
-                                    text(c.text) { color: semantic.text-primary, style: type.label-sm, white-space: 'nowrap' }
+                                    text(c.label) { visibility: c.label != '', color: semantic.text-tertiary, style: type.body-sm, white-space: 'nowrap' }
+                                    text(c.text) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
                                   }
                                   block {
                                     visibility: c.endLabel != ''
                                     layout: horizontal, gap: 4px
-                                    text(c.endLabel) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
-                                    text(c.end) { color: semantic.text-primary, style: type.label-sm, white-space: 'nowrap' }
+                                    text(c.endLabel) { color: semantic.text-tertiary, style: type.body-sm, white-space: 'nowrap' }
+                                    text(c.end) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
                                   }
                                 }
                               }
@@ -1460,10 +1464,10 @@ component SendEmailDialog(
                               block {
                                 layout: grid, columns: tableCols, gap: '2px 14px'
                                 each tableHead as c (c.key) {
-                                  text(c.text) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+                                  text(c.text) { color: semantic.text-tertiary, style: type.body-sm, white-space: 'nowrap' }
                                 }
                                 each tableCells as c (c.key) {
-                                  text(c.text) { color: semantic.text-primary, style: type.label-sm, white-space: 'nowrap' }
+                                  text(c.text) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
                                 }
                               }
                             }
@@ -1486,7 +1490,7 @@ component SendEmailDialog(
                       }
                       block {
                         visibility: hasNote
-                        text(note) { color: semantic.text-tertiary, style: type.label-sm }
+                        text(note) { color: semantic.text-tertiary, style: type.body-sm }
                       }
                     }
                   }
@@ -1520,24 +1524,24 @@ component SendEmailDialog(
                     block {
                       layout: vertical, gap: 12px
                       data-testid: 'send-email-result'
-                      text(resultTitle) { color: semantic.text-primary, style: type.body-sm-strong }
+                      text(resultTitle) { color: semantic.text-primary, style: type.body-md-strong }
                       block {
                         visibility: hasSent
                         layout: vertical, gap: 4px
-                        text('Emailed') { color: semantic.text-secondary, style: type.label-sm }
+                        text('Emailed') { color: semantic.text-secondary, style: type.body-sm }
                         each sentList as p (p.id ?? p.email) {
-                          text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
+                          text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-md }
                         }
                       }
                       block {
                         visibility: hasNotSent
                         layout: vertical, gap: 4px
-                        text('Not emailed') { color: semantic.text-secondary, style: type.label-sm }
+                        text('Not emailed') { color: semantic.text-secondary, style: type.body-sm }
                         each notSentList as p (p.id ?? p.email) {
                           block {
                             layout: horizontal, gap: 6px, wrap
-                            text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-sm }
-                            text(p.why) { color: semantic.text-tertiary, style: type.label-sm }
+                            text(emailPersonLabel(p)) { color: semantic.text-primary, style: type.body-md }
+                            text(p.why) { color: semantic.text-tertiary, style: type.body-sm }
                           }
                         }
                       }
@@ -1565,7 +1569,7 @@ component SendEmailDialog(
             // The row stretches it to the buttons' height: the words in its middle.
             layout: vertical, justify: center
             data-testid: 'send-email-first'
-            ErrorLine(message: phase == 'compose' ? firstProblem : '', name: 'send-email-first', size: 'sm')
+            ErrorLine(message: phase == 'compose' ? firstProblem : '', name: 'send-email-first', level: type.body-sm)
           }
           block {
             visibility: phase != 'sent'
@@ -1621,7 +1625,7 @@ component SendEmailAddressLine(
         block {
           width: labelWidth
           padding: '9px 0 0 0'
-          text(label) { color: semantic.text-secondary, style: type.label-sm }
+          text(label) { color: semantic.text-secondary, style: type.body-sm }
         }
         block {
           grow: true
@@ -1648,12 +1652,12 @@ component SendEmailLockedLine(label: text = '', people: list = [], shown: boolea
     block {
       width: labelWidth
       padding: '1px 0 0 0'
-      text(label) { color: semantic.text-secondary, style: type.label-sm }
+      text(label) { color: semantic.text-secondary, style: type.body-sm }
     }
     block {
       grow: true
       min-width: 0px
-      text(sedPeopleText(people)) { color: semantic.text-primary, style: type.body-sm, overflow-wrap: 'anywhere' }
+      text(sedPeopleText(people)) { color: semantic.text-primary, style: type.body-md, overflow-wrap: 'anywhere' }
     }
   }
 }
@@ -1685,9 +1689,9 @@ component SendEmailReceipts(rows: list = [], stacked: boolean = false) {
                 block {
                   grow: true
                   min-width: 0px
-                  text(r.address) { color: semantic.text-primary, style: type.body-sm, overflow-wrap: 'anywhere' }
+                  text(r.address) { color: semantic.text-primary, style: type.body-md, overflow-wrap: 'anywhere' }
                 }
-                text(r.line) { color: semantic.text-tertiary, style: type.label-sm }
+                text(r.line) { color: semantic.text-tertiary, style: type.body-sm }
               }
               block {
                 layout: horizontal, gap: 10px, align: center
@@ -1713,14 +1717,14 @@ component SendEmailReceipts(rows: list = [], stacked: boolean = false) {
               padding: '8px 12px 8px 0'
               border-bottom: i == last ? 'none' : borders.default
               data-receipt: r.key
-              text(r.line) { color: semantic.text-tertiary, style: type.label-sm }
+              text(r.line) { color: semantic.text-tertiary, style: type.body-sm }
             }
             block {
               layout: horizontal, align: center
               padding: '8px 12px 8px 0'
               border-bottom: i == last ? 'none' : borders.default
               data-receipt: r.key
-              text(r.address) { color: semantic.text-primary, style: type.body-sm, overflow-wrap: 'anywhere' }
+              text(r.address) { color: semantic.text-primary, style: type.body-md, overflow-wrap: 'anywhere' }
             }
             block {
               layout: horizontal, gap: '0px 12px', align: center, wrap
@@ -1747,10 +1751,10 @@ component SendEmailOptions(options: list = [], values: map = null, mode: string 
     each options as o (o.key) {
       match mode {
         'locked' -> {
-          text(sedStr(o.label) + ': ' + (values != null && values[o.key] == true ? t('On') : t('Off'))) { color: semantic.text-primary, style: type.body-sm }
+          text(sedStr(o.label) + ': ' + (values != null && values[o.key] == true ? t('On') : t('Off'))) { color: semantic.text-primary, style: type.body-md }
         }
         _ -> {
-          Checkbox(label: sedStr(o.label), checked: values != null && values[o.key] == true, size: 'sm', disabled: disabled, testId: 'send-email-option-' + o.key) {
+          Checkbox(label: sedStr(o.label), checked: values != null && values[o.key] == true, disabled: disabled, testId: 'send-email-option-' + o.key) {
             on change(v): emit("change", { key: o.key, on: v })
           }
         }
@@ -1767,7 +1771,7 @@ component SendEmailReceiptState(state: map = null) {
     words: state != null ? sedStr(state.text) : ''
     color: tone == 'bad' ? semantic.destructive : (tone == 'muted' ? semantic.text-tertiary : semantic.text-primary)
   }
-  text(words) { color: color, style: type.body-sm }
+  text(words) { color: color, style: type.body-md }
 }
 
 // Resend… on a row that offers it, named for its address.
@@ -1778,7 +1782,7 @@ component SendEmailResendButton(row: map = null) {
   }
   block {
     visibility: shown
-    Button(label: 'Resend…', variant: 'link', size: 'xs', touch: true, ariaLabel: "Resend to {address}") { on click: emit("resend", row.receipt) }
+    Button(label: 'Resend…', variant: 'link', size: 'sm', touch: true, ariaLabel: "Resend to {address}") { on click: emit("resend", row.receipt) }
   }
 }
 
@@ -1806,8 +1810,9 @@ component SendEmailFiles(
     data-testid: 'send-email-files'
     block {
       width: labelWidth
-      padding: '7px 0 0 0'
-      text('Attached') { color: semantic.text-secondary, style: type.label-sm }
+      // Beside a file's box when there is one, else beside the bare link.
+      padding: files.length > 0 ? '7px 0 0 0' : '0'
+      text('Attached') { color: semantic.text-secondary, style: type.body-sm }
     }
     block {
       grow: true
@@ -1828,12 +1833,12 @@ component SendEmailFiles(
             data-testid: 'send-email-file'
             Icon(name: 'file-text', size: 16, color: semantic.text-tertiary)
             // One line: a long name is cut short with an ellipsis, never broken.
-            text(sedStr(f.filename)) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap', text-overflow: 'ellipsis', overflow: 'hidden' }
+            text(sedStr(f.filename)) { color: semantic.text-primary, style: type.body-md, white-space: 'nowrap', text-overflow: 'ellipsis', overflow: 'hidden' }
             block {
               visibility: !compact
-              text(sedFileSize(f.size_bytes)) { color: semantic.text-tertiary, style: type.label-sm, white-space: 'nowrap' }
+              text(sedFileSize(f.size_bytes)) { color: semantic.text-tertiary, style: type.body-sm, white-space: 'nowrap' }
             }
-            Button(label: 'Open', variant: 'link', size: 'sm', ariaLabel: "Open {f.filename}", touch: true) { on click: emit("open", i) }
+            Button(label: 'Open', variant: 'link', ariaLabel: "Open {f.filename}", touch: true) { on click: emit("open", i) }
             // Below 768px Remove's `touch` box is 44px wide (Button 0.16.1,
             // spec#538): it reaches about 12px past the xs x on each side, so
             // 4px more than the chip's 8px gap keeps it off Open's face.
@@ -1846,10 +1851,10 @@ component SendEmailFiles(
         }
         block {
           visibility: editable
-          Button(label: 'Attach a file', variant: 'link', size: 'sm', iconLeft: 'paperclip', disabled: disabled, touch: true) { on click: emit("attach") }
+          Button(label: 'Attach a file', variant: 'link', iconLeft: 'paperclip', disabled: disabled, touch: true) { on click: emit("attach") }
         }
       }
-      ErrorLine(message: error, name: 'send-email-files', size: 'caption')
+      ErrorLine(message: error, name: 'send-email-files', level: type.body-sm)
     }
   }
 }
@@ -1889,7 +1894,7 @@ component SendEmailPreview(
       block {
         visibility: showCopy
         layout: horizontal, gap: 8px, align: center
-        text('Copy for') { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
+        text('Copy for') { color: semantic.text-primary, style: type.body-md, white-space: 'nowrap' }
         Select(options: copyChoices, value: copyId, ariaLabel: 'Copy for', size: 'sm', testId: 'send-email-copy-for') { on change(v): emit("copy", v) }
       }
       block { grow: true }
@@ -1917,7 +1922,7 @@ component SendEmailPreview(
         block {
           layout: vertical
           min-height: '20px'
-          text(l.text) { color: semantic.text-primary, style: l.strong ? type.body-sm-strong : type.body-sm, overflow-wrap: 'anywhere' }
+          text(l.text) { color: semantic.text-primary, style: l.strong ? type.body-md-strong : type.body-md, overflow-wrap: 'anywhere' }
         }
       }
     }
@@ -1951,8 +1956,8 @@ component SendEmailPreview(
           min-height: 150px
           padding: 16px
           layout: vertical, gap: 10px, align: center, justify: center
-          text('Loading the preview…') { visibility: body == 'loading', color: semantic.text-tertiary, style: type.body-sm }
-          text(problem) { visibility: body == 'blocked', color: semantic.text-secondary, style: type.body-sm }
+          text('Loading the preview…') { visibility: body == 'loading', color: semantic.text-tertiary, style: type.body-md }
+          text(problem) { visibility: body == 'blocked', color: semantic.text-secondary, style: type.body-md }
           block {
             visibility: body == 'failed'
             layout: vertical, gap: 10px, align: center
