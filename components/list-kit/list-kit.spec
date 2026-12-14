@@ -54,8 +54,10 @@ fn listKitFirstKey(items) {
 // The bar. `query` is the search box's text (the page owns it, so a tab
 // change can keep or clear it); every keystroke emits `search`. `compact`
 // is the phone: the box takes what the buttons leave, and the spacer between
-// `start` and `end` goes.
-component ListToolbar(query: string = '', searchLabel: text = 'Search', searchName: text = '', searchable: boolean = true, compact: boolean = false) {
+// `start` and `end` goes. `touch` is TextInput's: below 768px the search box
+// is drawn 44px tall, a finger-high target on a phone (menu#8); off, and from
+// 768px up, nothing changes.
+component ListToolbar(query: string = '', searchLabel: text = 'Search', searchName: text = '', searchable: boolean = true, compact: boolean = false, touch: boolean = false) {
   @computed {
     name: searchName != '' ? searchName : searchLabel
     boxWidth: compact ? '100%' : '220px'
@@ -70,7 +72,7 @@ component ListToolbar(query: string = '', searchLabel: text = 'Search', searchNa
       visibility: searchable
       width: boxWidth
       min-width: boxMin
-      TextInput(type: 'search', icon: 'search', size: 'sm', value: query, placeholder: searchLabel, ariaLabel: name) {
+      TextInput(type: 'search', icon: 'search', size: 'sm', value: query, placeholder: searchLabel, ariaLabel: name, touch: touch) {
         on change(v): emit("search", v)
       }
     }
