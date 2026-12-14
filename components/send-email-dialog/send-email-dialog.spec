@@ -533,11 +533,18 @@ fn sedLineProblems(lines: list, max: number, totalMax: number) -> list {
   return none + bad + over + all
 }
 
-// The lines' problem when people are offered (cf's): nobody picked at all.
-// Nobody on To but someone on Cc is allowed (`ccOnlyText`).
-fn sedOfferedProblems(toIds: any, ccIds: any) -> list {
-  let n = (isList(toIds) ? toIds.length : 0) + (isList(ccIds) ? ccIds.length : 0)
-  return n == 0 ? [sedProblem('to', t('Pick at least one person to send to.'), t('To needs someone'))] : []
+// The lines' problems when people are offered (cf's): nobody picked at all
+// (nobody on To but someone on Cc is allowed, `ccOnlyText`), then more than
+// `max` on a line the person can change, then more than `totalMax` in all, on
+// the first such line whose running count passes it, as typed lines do.
+fn sedOfferedProblems(toIds: any, ccIds: any, toEdit: boolean, ccEdit: boolean, max: number, totalMax: number) -> list {
+  let lines = [{ key: 'to', n: isList(toIds) ? toIds.length : 0, edit: toEdit }, { key: 'cc', n: isList(ccIds) ? ccIds.length : 0, edit: ccEdit }]
+  let sums = [lines[0].n, lines[0].n + lines[1].n]
+  let none = sums[1] == 0 ? [sedProblem('to', t('Pick at least one person to send to.'), t('To needs someone'))] : []
+  let over = lines |> filter(l => l.edit && l.n > max) |> map(l => sedLineCountProblem(l.key, max))
+  let past = lines |> filter((l, i) => l.edit && sums[i] > totalMax)
+  let all = past.length > 0 ? [sedProblem(past[0].key, t("No more than {totalMax} addresses in all."), t("More than {totalMax} addresses in all"))] : []
+  return none + over + all
 }
 
 // The subject's and the message's problems, whoever it goes to.
@@ -767,7 +774,7 @@ component SendEmailDialog(
       { key: 'cc', list: ccList, pending: ccPending, edit: ccMode == 'edit' },
       { key: 'bcc', list: bccList, pending: bccPending, edit: bccMode == 'edit' }
     ]
-    problems: (typedMode ? sedLineProblems(addressLines, addressMax, addressTotal) : sedOfferedProblems(toIds, ccIds))
+    problems: (typedMode ? sedLineProblems(addressLines, addressMax, addressTotal) : sedOfferedProblems(toIds, ccIds, toMode == 'edit', ccMode == 'edit', addressMax, addressTotal))
       + sedTextProblems(subject, message, subjectMax, messageMax)
       + (filesGiven && filesMode == 'edit' ? sedFileProblems(files, fileMax) : [])
     // What is marked: after a refused Send, each problem still there, less a
@@ -1048,7 +1055,7 @@ component SendEmailDialog(
       emit("close")
     }
     // Puts the addresses still in the fields on their lines. Only once
-    // lineErrors has nothing against them.
+    // `problems` is empty: send() checks it first.
     takeTyped() {
       let once = sedLinesOnce(emailChipsWithPending(toList, toPending, suggestions), emailChipsWithPending(ccList, ccPending, suggestions), emailChipsWithPending(bccList, bccPending, suggestions))
       toList = once.to
@@ -1295,6 +1302,7 @@ component SendEmailDialog(
                                 on change(v): addCc(v)
                               }
                             }
+                            ErrorLine(message: ccErr, name: 'cc', size: 'caption')
                           }
                         }
                       }
