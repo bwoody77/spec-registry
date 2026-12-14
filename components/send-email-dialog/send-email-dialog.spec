@@ -37,8 +37,8 @@
 //   { to: [{ id, name, email }], cc: [{ id, name, email, why? }],
 //     skipped: [{ id, name, email, why }], subject, message,
 //     fields?: { to, cc, bcc, attachments, options: 'edit' | 'locked' | 'hidden' },
-//     details?: { facts: [{ label, value }], columns: [text], rows: [[text]],
-//       align?: ['left' | 'right'] },
+//     details?: { facts: [{ label, value, strong? }], columns: [text],
+//       rows: [[text | { text, sub }]], align?: ['left' | 'right'] },
 //     attachments?: [{ ref, filename, content_type, size_bytes }],
 //     options?: [{ key, label, value? }],
 //     replyTo?: 'address' | { name?, email } }
@@ -76,6 +76,9 @@
 // `align` has one entry per column, as the email capability's renderer takes
 // it: 'right' ends the head and every value at the column's right edge (an
 // amount), anything else is left. The two-line phone rows place values themselves.
+// A fact with `strong: true` is bold, label and value (a total). A cell may be
+// { text, sub }: `sub` goes under `text`, smaller and gray (a fee's period), and
+// wraps before the table would scroll; a blank one draws nothing (cf#299).
 // Under 640px the table becomes two lines a row (sedStackCells), and Message's
 // label goes on top so the box under it has the whole width (Vector #7301).
 // It fills the form on the open edge, or when it arrives while open; a form
@@ -228,7 +231,7 @@ fn sedColumnEdge(align: any, i: number) -> string {
 }
 
 // The host's read-only details: `facts` [{ label, value }] and a table of
-// `columns` and `rows` (each a list of strings), drawn as ONE grid so each
+// `columns` and `rows` (each a list of cells), drawn as ONE grid so each
 // column sizes to its widest cell: the head's cells, then the body's, row by
 // row. No rows, no table (not even the head).
 fn sedTableHead(columns: any, rows: any, align: any) -> list {
@@ -241,15 +244,26 @@ fn sedTableCells(columns: any, rows: any, align: any) -> list {
   let cols = isList(columns) ? columns : []
   if cols.length == 0 || !isList(rows) || rows.length == 0 { return [] }
   return rows
-    |> map((r, ri) => cols |> map((c, ci) => { key: 'r' + ri + 'c' + ci, text: isList(r) && ci < r.length ? sedStr(r[ci]) : '', align: sedColumnEdge(align, ci) }))
+    |> map((r, ri) => cols |> map((c, ci) => { key: 'r' + ri + 'c' + ci, text: sedCellAt(r, ci), sub: sedCellSub(r, ci), align: sedColumnEdge(align, ci) }))
     |> reduce((all, row) => all + row, [])
 }
 
-// That grid's columns: one auto-sized track per column.
-fn sedTableCols(columns: any) -> string {
-  let n = isList(columns) ? columns.length : 0
-  if n == 0 { return 'auto' }
-  return 'repeat(' + n + ', max-content)'
+// That grid's columns: one auto-sized track per column. One that holds a second
+// line may shrink to its words when the table is too wide, so that line wraps
+// and the last column stays in view.
+fn sedTableCols(columns: any, rows: any) -> string {
+  let cols = isList(columns) ? columns : []
+  if cols.length == 0 { return 'auto' }
+  if !sedHasSubs(cols, rows) { return 'repeat(' + cols.length + ', max-content)' }
+  return cols |> map((c, i) => sedColumnHasSub(rows, i) ? 'minmax(min-content, max-content)' : 'max-content') |> join(' ')
+}
+
+fn sedColumnHasSub(rows: any, i: number) -> boolean {
+  return isList(rows) && (rows |> some(r => sedCellSub(r, i) != ''))
+}
+
+fn sedHasSubs(columns: any, rows: any) -> boolean {
+  return isList(columns) && (columns |> map((c, i) => sedColumnHasSub(rows, i)) |> some(has => has))
 }
 
 // On a phone a table of more than three columns is too wide, so each row
@@ -266,14 +280,33 @@ fn sedStackCells(columns: any, rows: any) -> list {
   let named = rest.length % 2 == 0 ? rest : rest + [{ label: '', at: -1 }]
   return rows
     |> map((r, ri) => [
-         { key: 'r' + ri + 'a', label: '', text: sedCellAt(r, 0), endLabel: '', end: '', top: ri == 0 ? '0px' : '6px' },
-         { key: 'r' + ri + 'b', label: '', text: sedCellAt(r, 1), endLabel: sedStr(cols[last]), end: sedNamedValue(r, last), top: ri == 0 ? '0px' : '6px' }
-       ] + (named |> map(c => { key: 'r' + ri + 'c' + c.at, label: c.label, text: c.at < 0 ? '' : sedNamedValue(r, c.at), endLabel: '', end: '', top: '0px' })))
+         { key: 'r' + ri + 'a', label: '', text: sedCellAt(r, 0), sub: sedCellSub(r, 0), endLabel: '', end: '', endSub: '', top: ri == 0 ? '0px' : '6px' },
+         { key: 'r' + ri + 'b', label: '', text: sedCellAt(r, 1), sub: sedCellSub(r, 1), endLabel: sedStr(cols[last]), end: sedNamedValue(r, last), endSub: sedCellSub(r, last), top: ri == 0 ? '0px' : '6px' }
+       ] + (named |> map(c => { key: 'r' + ri + 'c' + c.at, label: c.label, text: c.at < 0 ? '' : sedNamedValue(r, c.at), sub: sedCellSub(r, c.at), endLabel: '', end: '', endSub: '', top: '0px' })))
     |> reduce((all, row) => all + row, [])
 }
 
+// A cell is its text, or { text, sub }.
 fn sedCellAt(row: any, i: number) -> string {
-  return isList(row) && i < row.length ? sedStr(row[i]) : ''
+  if !isList(row) || i < 0 || i >= row.length { return '' }
+  let cell = row[i]
+  return typeOf(cell) == 'map' ? sedStr(cell.text) : sedStr(cell)
+}
+
+// A cell's second line, '' when it has none.
+fn sedCellSub(row: any, i: number) -> string {
+  if !isList(row) || i < 0 || i >= row.length { return '' }
+  let cell = row[i]
+  return typeOf(cell) == 'map' ? sedSubLine(sedStr(cell.sub)) : ''
+}
+
+// A short range ("Dec 14, 2025 – Sep 8, 2026") that has to wrap breaks after
+// its dash, not inside a date: the spaces in each half become no-break ones.
+fn sedSubLine(v: string) -> string {
+  let s = v |> trim()
+  let halves = s |> split(' – ')
+  if halves.length != 2 || (halves |> some(h => h.length > 20)) { return s }
+  return halves |> map(h => h |> split(' ') |> join(' ')) |> join(' – ')
 }
 
 // A value beside its name is never blank: a name alone reads as a mistake.
@@ -764,7 +797,9 @@ component SendEmailDialog(
     hasFacts: facts.length > 0
     tableHead: details != null ? sedTableHead(details.columns, details.rows, details.align) : []
     tableCells: details != null ? sedTableCells(details.columns, details.rows, details.align) : []
-    tableCols: details != null ? sedTableCols(details.columns) : 'auto'
+    tableCols: details != null ? sedTableCols(details.columns, details.rows) : 'auto'
+    // Closer together beside a second line, which makes its column wider.
+    tableGap: details != null && sedHasSubs(details.columns, details.rows) ? '2px 12px' : '2px 14px'
     hasTable: tableCells.length > 0
     hasDetails: hasFacts || hasTable
     // To can take back anyone removed from it, so both lists are on offer.
@@ -1439,8 +1474,8 @@ component SendEmailDialog(
                           visibility: hasFacts
                           layout: grid, columns: 'max-content minmax(0, 1fr)', gap: '2px 12px'
                           each facts as fa (fa.label) {
-                            text(fa.label) { color: semantic.text-tertiary, style: type.body-sm }
-                            text(fa.value) { color: semantic.text-primary, style: type.body-sm }
+                            text(fa.label) { color: semantic.text-tertiary, style: fa.strong == true ? type.body-sm-strong : type.body-sm }
+                            text(fa.value) { color: semantic.text-primary, style: fa.strong == true ? type.body-sm-strong : type.body-sm }
                           }
                         }
                         // One line a row; on a phone, two (sedStackCells). A
@@ -1457,13 +1492,21 @@ component SendEmailDialog(
                                   block {
                                     layout: horizontal, gap: 4px
                                     text(c.label) { visibility: c.label != '', color: semantic.text-tertiary, style: type.body-sm, white-space: 'nowrap' }
-                                    text(c.text) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
+                                    block {
+                                      layout: vertical, align: start
+                                      text(c.text) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
+                                      text(c.sub) { visibility: c.sub != '', color: semantic.text-tertiary, style: type.caption }
+                                    }
                                   }
                                   block {
                                     visibility: c.endLabel != ''
                                     layout: horizontal, gap: 4px
                                     text(c.endLabel) { color: semantic.text-tertiary, style: type.body-sm, white-space: 'nowrap' }
-                                    text(c.end) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
+                                    block {
+                                      layout: vertical, align: end
+                                      text(c.end) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
+                                      text(c.endSub) { visibility: c.endSub != '', color: semantic.text-tertiary, style: type.caption, text-align: end }
+                                    }
                                   }
                                 }
                               }
@@ -1474,7 +1517,7 @@ component SendEmailDialog(
                               visibility: hasTable
                               overflow: 'auto'
                               block {
-                                layout: grid, columns: tableCols, gap: '2px 14px'
+                                layout: grid, columns: tableCols, gap: tableGap
                                 each tableHead as c (c.key) {
                                   block {
                                     layout: vertical, align: c.align, width: 100%
@@ -1484,7 +1527,12 @@ component SendEmailDialog(
                                 each tableCells as c (c.key) {
                                   block {
                                     layout: vertical, align: c.align, width: 100%
+                                    padding-bottom: c.sub != '' ? 4px : 0px
                                     text(c.text) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
+                                    match c.align {
+                                      'end' -> { text(c.sub) { visibility: c.sub != '', color: semantic.text-tertiary, style: type.caption, text-align: end } }
+                                      _ -> { text(c.sub) { visibility: c.sub != '', color: semantic.text-tertiary, style: type.caption } }
+                                    }
                                   }
                                 }
                               }
