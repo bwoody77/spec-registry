@@ -219,8 +219,9 @@ component Button(
   // labeled button the box is as wide as the button. On an icon-only one
   // (spec#538) it is at least 44px wide too, since an xs or sm icon button is
   // far narrower than a finger: that box reaches past the button's sides and
-  // takes taps off a neighbor closer than about 10px (each side reaches out
-  // half of what the button lacks of 44px). At 768px and up the child is exactly the button.
+  // takes taps off a neighbor closer than about 12px for an xs one, about
+  // 9px for sm (each side reaches out half of what the button lacks of
+  // 44px). At 768px and up the child is exactly the button.
   // Off by default: the caller turns it on where the room around it can take
   // it (a list toolbar's padding above and below, and on an icon-only button
   // room at the sides). It does not reach past a `truncate` button, whose
