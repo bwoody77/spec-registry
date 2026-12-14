@@ -103,6 +103,9 @@ component FormField(
   // token ships as label-sm-strong, 600, so a FormField label matches the
   // CappedTextarea and FieldLabel labels on its form (Vector #4001).
   labelLevel:   string  = '',
+  // The error line's TYPE LEVEL, for the built-in input and a slotted control
+  // alike (avento-apps#295). '' (the default) is the caption level.
+  errorLevel:   string  = '',
   // Tone and tracking default to what TextInput, Select and DatePicker draw
   // their labels in (text-secondary, no tracking), so a form mixing them
   // reads as one (forms 0.13.1, Vector #4295; 'tertiary' and 0.06em before).
@@ -210,6 +213,7 @@ component FormField(
     // adopter overrides is the wrong default.
     // `labelLevel` outranks both. The label text writes no `weight:`, so the
     // chosen level's own weight shows and the theme owns it.
+    effErrorLevel: errorLevel != '' ? errorLevel : type.caption
     effLabelStyle: labelLevel != '' ? labelLevel
                  : (labelStyle != '' ? labelStyle : token.field-labelStyle)
     // A style value that varies is a NAMED computed, never an inline
@@ -329,7 +333,7 @@ component FormField(
       TextInput(value: value, placeholder: placeholder, type: inputType,
                 autocomplete: autocomplete,
                 ariaLabel: effAriaLabel, tone: tone, readonly: readonly,
-                error: effError, errorMessage: effMsg) {
+                error: effError, errorMessage: effMsg, errorLevel: effErrorLevel) {
         on change(x): emit("input", x)
         on keydown(e): onKey(e)
       }
@@ -374,7 +378,7 @@ component FormField(
           data-error-line: field
           position: capPosition
           text(capWords) {
-            style: type.caption
+            style: effErrorLevel
             color: semantic.destructive
           }
         }
@@ -387,7 +391,7 @@ component FormField(
           visibility: capStandInShown
           aria-hidden: 'true'
           text(capStandIn) {
-            style: type.caption
+            style: effErrorLevel
             color: semantic.destructive
           }
         }
