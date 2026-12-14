@@ -1038,7 +1038,7 @@ component SendEmailDialog(
               data-testid: 'send-email-tabs'
               SegmentedControl(options: tabOptions, value: tab, ariaLabel: 'Edit or preview', size: 'sm') { on change(v): showTab(v) }
             }
-            Button(label: 'Close', iconOnly: 'x', variant: 'ghost', size: 'sm', disabled: sending) { on click: close() }
+            Button(label: 'Close', iconOnly: 'x', variant: 'ghost', size: 'sm', touch: true, disabled: sending) { on click: close() }
           }
 
           block {
@@ -1453,7 +1453,8 @@ component SendEmailDialog(
           block {
             visibility: phase == 'sent'
             grow: doneFills
-            Button(label: 'Done', variant: 'primary', fullWidth: doneFills) { on click: close() }
+            // On a phone's receipt list Done fills the width at a 44px height.
+            Button(label: 'Done', variant: 'primary', fullWidth: doneFills, size: doneFills ? 'lg' : 'md') { on click: close() }
           }
         }
         // The end of the content, for the footer's line: one pixel high, it
@@ -1650,7 +1651,7 @@ component SendEmailResendButton(row: map = null) {
   }
   block {
     visibility: shown
-    Button(label: 'Resend…', variant: 'link', size: 'xs', ariaLabel: "Resend to {address}") { on click: emit("resend", row.receipt) }
+    Button(label: 'Resend…', variant: 'link', size: 'xs', touch: true, ariaLabel: "Resend to {address}") { on click: emit("resend", row.receipt) }
   }
 }
 
