@@ -33,16 +33,19 @@ component Checkbox(
   // one control by (Vector #24). Empty, the default, emits no attribute, so
   // every caller that never passed one renders exactly as before.
   testId: string = "",
-  // `touch` (0.8.0, Vector #7463): Button's `touch`. Below 768px the checkbox
-  // and its label take taps in a box at least 44px tall and wide, centered on
-  // them, while they draw and lay out exactly as before: a transparent,
-  // aria-hidden child carries it. At 768px and up the child is the control's
-  // own box. Off by default: turn it on where there is room, about 12px above
+  // `touch` (0.8.0, Vector #7463): Button's `touch`. The checkbox and its
+  // label take taps in a box at least 44px tall and wide, centered on them,
+  // while they draw and lay out exactly as before. On the web the box applies
+  // below 768px; on Android it applies at every width, at least 44dp each way
+  // (spec#541); on iOS the native control ignores it. On the web a transparent,
+  // aria-hidden child carries it; at 768px and up, on the web, the child is the
+  // control's own box. Off by default: turn it on where there is room, about 12px above
   // and below (and at the sides of one with no label), since the box takes
   // taps off whatever sits closer.
   touch: boolean = false
 ) {
-  // `touch`'s threshold, the 768px Button's turns off at.
+  // `touch`'s threshold on the web, the 768px Button's turns off at; Android's
+  // tap box does not read it.
   @viewport { md: 768px }
 
   @computed {
