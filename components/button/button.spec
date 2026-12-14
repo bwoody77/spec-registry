@@ -21,7 +21,8 @@
 //   fontSize       opt in: the label at a fixed size ('13px'), for an app whose
 //                  type scale is fixed (Vector #4819); '' reads the size's level
 //   touch          opt in: below 768px, taps land in a box at least 44px tall
-//                  centered on the button; it draws the same (Vector #7149)
+//                  centered on the button, and at least 44px wide too on an
+//                  icon-only one; it draws the same (Vector #7149, spec#538)
 //
 // PRESSED IS A PAINT UNTIL YOU SAY WHAT IT MEANS.
 //   `pressed` darkens the background and insets the shadow. That is all it did:
@@ -212,19 +213,32 @@ component Button(
   // `font-size:`, because a `font-size:` bound to '' clears the level's size.
   fontSize:     string  = "",
   // `touch` (Vector #7149): below 768px the button takes taps in a box at
-  // least 44px tall, centered on it and as wide as it, so an sm button in a
-  // phone toolbar is a finger-high target while it draws exactly as before.
-  // A transparent, aria-hidden child carries it; a tap on it is a tap on the
-  // button. It reaches up and down only: a button's neighbors in a row sit
-  // closer than 44px apart, and a box reaching sideways would take taps off
-  // the neighbor's own face. At 768px and up the child is exactly the button.
-  // Off by default: the caller turns it on where the room above and below
-  // can take it (a list toolbar's padding). It does not reach past a
-  // `truncate` button, whose overflow clips it.
+  // least 44px tall, centered on it, so an sm button in a phone toolbar is a
+  // finger-high target while it draws exactly as before. A transparent,
+  // aria-hidden child carries it; a tap on it is a tap on the button. On a
+  // labeled button the box is as wide as the button. On an icon-only one
+  // (spec#538) it is at least 44px wide too, since an xs or sm icon button is
+  // far narrower than a finger: that box reaches past the button's sides and
+  // takes taps off a neighbor closer than about 10px (each side reaches out
+  // half of what the button lacks of 44px). At 768px and up the child is exactly the button.
+  // Off by default: the caller turns it on where the room around it can take
+  // it (a list toolbar's padding above and below, and on an icon-only button
+  // room at the sides). It does not reach past a `truncate` button, whose
+  // overflow clips it.
   touch:        boolean = false
 ) {
+  // `touch`'s threshold for the icon-only width floor: the 768px its
+  // `responsive(44px, md: 0px)` height floor turns off at. One MediaQueryList
+  // is shared by every component asking it (breakpoints.ts).
+  @viewport { md: 768px }
+
   @computed {
     isIconOnly: iconOnly != ""
+    // `touch`'s tap box is at least 44px wide too on an icon-only button
+    // below 768px (spec#538). A `responsive()` cannot sit in a ternary, so
+    // the floor is read off `@viewport`. A labeled button's box keeps its
+    // own width.
+    touchMinWidth: isIconOnly && !md ? '44px' : '0px'
     hasIconLeft: iconLeft != ""
     hasIconRight: iconRight != ""
     effectiveLabel: loading && loadingLabel != "" ? loadingLabel : label
@@ -456,6 +470,7 @@ component Button(
       left: 50%
       width: 100%
       height: 100%
+      min-width: touchMinWidth
       min-height: responsive(44px, md: 0px)
       transform: "translate(-50%, -50%)"
       aria-hidden: "true"
