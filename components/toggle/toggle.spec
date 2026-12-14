@@ -49,7 +49,20 @@
 // 0.7.1 (Vector I-4311: a switch passed tint and still drew the token).
 // `fullWidth` stretches a check or chip across its parent.
 // Vector #1295.
-component Toggle(label: text = "", checked: boolean = false, disabled: boolean = false, ariaLabel: text = "", appearance: string = "switch", tint: string = "", fullWidth: boolean = false) {
+//
+// `touch` (0.8.0, Vector #7463): Button's `touch`, for the switch and the
+// check. Below 768px the control takes taps in a box at least 44px tall and
+// wide, centered on it, while it draws and lays out exactly as before: a
+// transparent, aria-hidden child carries it, and a tap on it is a tap on the
+// control. At 768px and up the child is the control's own box. Off by default:
+// turn it on where there is room, about 10px above and below a 24px switch,
+// since the box takes taps off whatever sits closer. The chip is 44px tall
+// already and ignores it.
+component Toggle(label: text = "", checked: boolean = false, disabled: boolean = false, ariaLabel: text = "", appearance: string = "switch", tint: string = "", fullWidth: boolean = false, touch: boolean = false) {
+  // `touch`'s threshold, the 768px Button's turns off at. One MediaQueryList
+  // is shared by every component asking it (breakpoints.ts).
+  @viewport { md: 768px }
+
   @computed {
     accessibleName: ariaLabel != "" ? ariaLabel : label
     hasLabel: label != ""
@@ -66,6 +79,9 @@ component Toggle(label: text = "", checked: boolean = false, disabled: boolean =
     chipBorder: checked ? ("1.5px solid " + onFill) : ("1.5px solid " + semantic.border)
     dimmed: disabled ? 0.5 : 1
     pointer: disabled ? "default" : "pointer"
+    // `touch`: the tap box is placed against its button. '' sets no style.
+    touchPosition: touch ? "relative" : ""
+    touchMin: md ? "0px" : "44px"
   }
   // One box around the three looks, so the component keeps a single root
   // child: the compiler then dissolves its host to `display: contents`, as it
@@ -81,6 +97,7 @@ component Toggle(label: text = "", checked: boolean = false, disabled: boolean =
       border: "none"
       background: "transparent"
       padding: 0
+      position: touchPosition
       role: "switch"
       aria-label: accessibleName
       aria-checked: checked
@@ -129,6 +146,22 @@ component Toggle(label: text = "", checked: boolean = false, disabled: boolean =
           transform: match checked { true -> "translateX(20px)", _ -> "translateX(0)" }
         }
       }
+
+      // `touch`'s tap box (see the prop), out of the flow: the row lays out as
+      // before.
+      block {
+        visibility: touch
+        position: absolute
+        top: 50%
+        left: 50%
+        width: 100%
+        height: 100%
+        min-width: touchMin
+        min-height: touchMin
+        transform: "translate(-50%, -50%)"
+        aria-hidden: "true"
+        data-touch-target: "1"
+      }
     }
 
     // Check: a round tick, then the label, then the caller's children.
@@ -139,6 +172,7 @@ component Toggle(label: text = "", checked: boolean = false, disabled: boolean =
       border: "none"
       background: "transparent"
       padding: 0
+      position: touchPosition
       role: "checkbox"
       aria-label: accessibleName
       aria-checked: checked
@@ -172,6 +206,22 @@ component Toggle(label: text = "", checked: boolean = false, disabled: boolean =
         text-align: start
       }
       @children
+
+      // `touch`'s tap box (see the prop), out of the flow: the row lays out as
+      // before.
+      block {
+        visibility: touch
+        position: absolute
+        top: 50%
+        left: 50%
+        width: 100%
+        height: 100%
+        min-width: touchMin
+        min-height: touchMin
+        transform: "translate(-50%, -50%)"
+        aria-hidden: "true"
+        data-touch-target: "1"
+      }
     }
 
     // Chip: the label in a box that fills when on.
