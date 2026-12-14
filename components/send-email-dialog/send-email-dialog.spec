@@ -37,7 +37,8 @@
 //   { to: [{ id, name, email }], cc: [{ id, name, email, why? }],
 //     skipped: [{ id, name, email, why }], subject, message,
 //     fields?: { to, cc, bcc, attachments, options: 'edit' | 'locked' | 'hidden' },
-//     details?: { facts: [{ label, value }], columns: [text], rows: [[text]] },
+//     details?: { facts: [{ label, value }], columns: [text], rows: [[text]],
+//       align?: ['left' | 'right'] },
 //     attachments?: [{ ref, filename, content_type, size_bytes }],
 //     options?: [{ key, label, value? }],
 //     replyTo?: 'address' | { name?, email } }
@@ -72,6 +73,9 @@
 //
 // `details` is what the host adds to every copy about its subject (a trip's
 // facts and legs, a statement's lines), drawn read-only under the message.
+// `align` has one entry per column, as the email capability's renderer takes
+// it: 'right' ends the head and every value at the column's right edge (an
+// amount), anything else is left. The two-line phone rows place values themselves.
 // Under 640px the table becomes two lines a row (sedStackCells), and Message's
 // label goes on top so the box under it has the whole width (Vector #7301).
 // It fills the form on the open edge, or when it arrives while open; a form
@@ -218,21 +222,26 @@ fn sedPeopleText(people: any) -> string {
   return people |> map(p => emailPersonLabel(p)) |> join(', ')
 }
 
+// Where a column's head and values sit, from the host's `align`: the Spec word.
+fn sedColumnEdge(align: any, i: number) -> string {
+  return isList(align) && i < align.length && align[i] == 'right' ? 'end' : 'start'
+}
+
 // The host's read-only details: `facts` [{ label, value }] and a table of
 // `columns` and `rows` (each a list of strings), drawn as ONE grid so each
 // column sizes to its widest cell: the head's cells, then the body's, row by
 // row. No rows, no table (not even the head).
-fn sedTableHead(columns: any, rows: any) -> list {
+fn sedTableHead(columns: any, rows: any, align: any) -> list {
   let cols = isList(columns) ? columns : []
   if cols.length == 0 || !isList(rows) || rows.length == 0 { return [] }
-  return cols |> map((c, i) => { key: 'h' + i, text: sedStr(c) })
+  return cols |> map((c, i) => { key: 'h' + i, text: sedStr(c), align: sedColumnEdge(align, i) })
 }
 
-fn sedTableCells(columns: any, rows: any) -> list {
+fn sedTableCells(columns: any, rows: any, align: any) -> list {
   let cols = isList(columns) ? columns : []
   if cols.length == 0 || !isList(rows) || rows.length == 0 { return [] }
   return rows
-    |> map((r, ri) => cols |> map((c, ci) => { key: 'r' + ri + 'c' + ci, text: isList(r) && ci < r.length ? sedStr(r[ci]) : '' }))
+    |> map((r, ri) => cols |> map((c, ci) => { key: 'r' + ri + 'c' + ci, text: isList(r) && ci < r.length ? sedStr(r[ci]) : '', align: sedColumnEdge(align, ci) }))
     |> reduce((all, row) => all + row, [])
 }
 
@@ -753,8 +762,8 @@ component SendEmailDialog(
     details: hasContent && content.details != null ? content.details : null
     facts: details != null && isList(details.facts) ? details.facts : []
     hasFacts: facts.length > 0
-    tableHead: details != null ? sedTableHead(details.columns, details.rows) : []
-    tableCells: details != null ? sedTableCells(details.columns, details.rows) : []
+    tableHead: details != null ? sedTableHead(details.columns, details.rows, details.align) : []
+    tableCells: details != null ? sedTableCells(details.columns, details.rows, details.align) : []
     tableCols: details != null ? sedTableCols(details.columns) : 'auto'
     hasTable: tableCells.length > 0
     hasDetails: hasFacts || hasTable
@@ -1467,10 +1476,16 @@ component SendEmailDialog(
                               block {
                                 layout: grid, columns: tableCols, gap: '2px 14px'
                                 each tableHead as c (c.key) {
-                                  text(c.text) { color: semantic.text-tertiary, style: type.body-sm, white-space: 'nowrap' }
+                                  block {
+                                    layout: vertical, align: c.align, width: 100%
+                                    text(c.text) { color: semantic.text-tertiary, style: type.body-sm, white-space: 'nowrap' }
+                                  }
                                 }
                                 each tableCells as c (c.key) {
-                                  text(c.text) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
+                                  block {
+                                    layout: vertical, align: c.align, width: 100%
+                                    text(c.text) { color: semantic.text-primary, style: type.body-sm, white-space: 'nowrap' }
+                                  }
                                 }
                               }
                             }
