@@ -29,6 +29,12 @@
 // edge, for a choice that has to read at a glance or in sunlight (ParFlight,
 // discgolf#6).
 //
+// TOUCH (spec#520): `touch: true` gives each segment Button's tap box below
+// 768px, at least 44px tall and as wide as its segment, so a 28px `sm` segment
+// on a phone is a finger-high target and draws exactly as before. The raised
+// track then stops clipping, or it would cut the box at its edge. Web only, as
+// Button's is; turn it on where there is room above and below.
+//
 // Hover uses opacity rather than `on hover { background: … }`: setting a
 // shorthand inside a hover block clobbers the longhand beneath it, which is the
 // white-on-white bug chip.spec documents.
@@ -39,14 +45,18 @@ component SegmentedControl(
   ariaLabel: text = "",
   disabled: boolean = false,
   size: string = "md",
-  variant: string = "raised"
+  variant: string = "raised",
+  // A 44px-tall tap box per segment below 768px (see the header).
+  touch: boolean = false
 ) {
   @computed {
     solid: variant == "solid"
     trackPad: solid ? 0px : 4px
     // A rounded block clips by default, which would cut a solid segment's focus
-    // ring at the track's edge.
-    trackClip: solid ? 'visible' : 'clip'
+    // ring, and a `touch` segment's tap box, at the track's edge. Nothing a
+    // raised segment draws reaches past the track's 4px padding, so `touch`
+    // leaves it unclipped and it looks the same.
+    trackClip: solid || touch ? 'visible' : 'clip'
     trackBg: solid ? semantic.surface : semantic.surface-hover
     // Lengths, not bare numbers: the web drops a padding with no unit.
     padY: size == "sm" ? 4px : 6px
@@ -71,7 +81,8 @@ component SegmentedControl(
         solid: solid,
         size: size,
         padY: padY,
-        padX: padX
+        padX: padX,
+        touch: touch
       ) {
         on click: emit("change", opt.value)
       }
@@ -88,7 +99,8 @@ component SegmentedControlItem(
   solid: boolean = false,
   size: string = "md",
   padY: string = "6px",
-  padX: string = "14px"
+  padX: string = "14px",
+  touch: boolean = false
 ) {
   // Every active-conditional style is hoisted into @computed rather than
   // written as an inline ternary on a prop — inline ternaries on props do not
@@ -106,6 +118,11 @@ component SegmentedControlItem(
     itemOpacity: disabled ? 0.5 : 1
     // The solid pick never fades: a touch browser can keep the hover on after a tap.
     hoverOpacity: solid && (active || disabled) ? itemOpacity : 0.8
+    // `touch`: the tap box is placed against the segment. '' sets no style.
+    touchPosition: touch ? "relative" : ""
+    // No box on a disabled segment: a browser can dispatch a click from a
+    // disabled button's child, and the box would carry it to the group.
+    tapBox: touch && !disabled
   }
 
   button {
@@ -120,11 +137,29 @@ component SegmentedControlItem(
     // only coloured.
     aria-pressed: active
     aria-disabled: disabled
+    position: touchPosition
     cursor: itemCursor
     opacity: itemOpacity
     layout: horizontal, align: center, justify: center
     on click(event): emit("click", event)
     on hover { opacity: hoverOpacity }
+
+    // `touch`'s tap box, as Button's: out of the flow, centered on the segment,
+    // as wide as it and at least 44px tall below 768px; at 768px and up it is
+    // the segment's own box. A tap on it is a tap on this button, and it is
+    // hidden from assistive tech.
+    block {
+      visibility: tapBox
+      position: absolute
+      top: 50%
+      left: 50%
+      width: 100%
+      height: 100%
+      min-height: responsive(44px, md: 0px)
+      transform: "translate(-50%, -50%)"
+      aria-hidden: "true"
+      data-touch-target: "1"
+    }
 
     text(label) {
       color: fg
