@@ -57,7 +57,8 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
                      // tall, a finger-high target on a phone form (Vector
                      // #7405, see `touchTall`). From 768px up, and for every
                      // caller that leaves it off, nothing changes. The field
-                     // grows, unlike Button's invisible tap box.
+                     // grows, unlike Button's invisible tap box. Its calendar
+                     // button is 44px wide there too (0.17.0, Vector #7463).
                      touch: boolean = false) {
   // `touch`'s threshold: the same 768px Button's `touch` turns off at. One
   // MediaQueryList is shared by every component asking it (breakpoints.ts).
@@ -162,7 +163,10 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
       ? token.input-borderWidth + " solid transparent"
       : (focused ? token.input-borderWidth + " solid " + semantic.interactive : token.input-borderWidth + " solid " + token.input-border)
     restShadow: isInline ? "none" : token.input-shadow
-    calWidth: isInline ? '22px' : '36px'
+    // `touch` below 768px; the size notes below say what it changes. Declared
+    // here because calWidth reads it.
+    touchTall: touch && !md && !isInline
+    calWidth: isInline ? '22px' : (touchTall ? '44px' : '36px')
     calDivider: isInline
       ? "none"
       : (focused ? "1px solid " + semantic.interactive : "1px solid " + token.input-border)
@@ -194,7 +198,6 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
     // the full height, the date area drops its vertical padding and centers
     // the segments, and 44 is the whole field under a global border-box
     // (Vector), 44 + 2×border in a content-box app.
-    touchTall: touch && !md && !isInline
     triggerMinHeight: isInline ? 'auto' : (touchTall ? '44px' : (size == "sm" ? '30px' : '36px'))
     calMinHeight: size == "sm" || isInline || touchTall ? 'auto' : '36px'
     triggerAlign: isInline ? 'center' : (size == "sm" || touchTall ? 'stretch' : 'center')
