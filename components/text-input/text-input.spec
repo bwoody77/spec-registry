@@ -103,7 +103,14 @@ component TextInput(
   // target on a phone form (Vector #7405, see `touchTall`). From 768px up, and
   // for every caller that leaves it off, nothing changes. The field grows,
   // unlike Button's invisible tap box. A textarea and "lg" ignore it.
-  touch: boolean = false
+  touch: boolean = false,
+  // autoFocus (spec#517): the field takes the cursor, and on a phone the
+  // keyboard, when it mounts: a one-field sheet opens ready to type instead
+  // of waiting for a tap. Opt-in, as Select's is, so every existing caller is
+  // untouched. It also marks the root `data-autofocus`, so a web dialog aims
+  // here even when this is not its first field (`focus:` on a component call
+  // does not reach the input inside).
+  autoFocus: boolean = false
 ) {
   // `touch`'s threshold: the same 768px Button's `touch` turns off at. One
   // MediaQueryList is shared by every component asking it (breakpoints.ts).
@@ -149,6 +156,7 @@ component TextInput(
     // `autocomplete`, and Chrome never reads a textarea as a username.
     autocompleteAttr: autocomplete != "" ? autocomplete : null
     testIdAttr: testId != "" ? testId : null
+    autoFocusAttr: autoFocus ? "true" : null
 
     // ── The error, said as well as painted (Vector #874) ─────────────────────
     //
@@ -319,6 +327,7 @@ component TextInput(
   block {
     layout: vertical, gap: spacing.1
     data-testid: testIdAttr
+    data-autofocus: autoFocusAttr
     opacity: match disabled { true -> 0.5, _ -> 1 }
 
     // Label: label-sm-strong, the level every field control's label draws at
@@ -417,6 +426,7 @@ component TextInput(
               disabled: disabled
               readonly: readonly
               rows: rows
+              focus: autoFocus
               border: "none"
               background: "transparent"
               width: 100%
@@ -440,6 +450,7 @@ component TextInput(
               inputMode: inputModeAttr
               maxLength: maxLengthAttr
               autocomplete: autocompleteAttr
+              focus: autoFocus
               disabled: disabled
               readonly: readonly
               border: "none"
