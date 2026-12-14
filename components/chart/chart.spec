@@ -78,7 +78,13 @@ component Chart(
   connectNulls: boolean = false,
   colorKey: string = "",
   formatX: string = "",
-  formatY: string = ""
+  formatY: string = "",
+  // N > 0 names exactly rows 0, N, 2N…, however close they sit (1 names every
+  // bar; 6 of 24 hours names 12a 6a 12p 6p). 0 thins them to fit, as before.
+  xLabelEvery: number = 0,
+  // "ends" labels and rules only the bottom and the top of the y axis; "" the five
+  // even steps, as before.
+  yTicks: string = ""
 ) {
   @computed {
     isEmpty: data == null || data.length == 0
@@ -127,6 +133,8 @@ component Chart(
         colors: colors
         formatX: formatX
         formatY: formatY
+        xLabelEvery: xLabelEvery
+        yTicks: yTicks
       }
     }
 

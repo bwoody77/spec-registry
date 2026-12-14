@@ -124,7 +124,7 @@ function renderCartesian(svg, props, data, W, H) {
     const barY = (v) => yScale(Math.min(Math.max(v, Math.min(yMin, yMax)), Math.max(yMin, yMax)));
     if (showAxes) {
         // Grid lines + Y labels
-        const gridCount = 4;
+        const gridCount = props.yTicks === 'ends' ? 1 : 4;
         for (let i = 0; i <= gridCount; i++) {
             const v = yMin + (yRange * i) / gridCount;
             const y = yScale(v);
@@ -143,11 +143,13 @@ function renderCartesian(svg, props, data, W, H) {
         svgAttr(baseline, { x1: pad.left, x2: pad.left + cW, y1: pad.top + cH, y2: pad.top + cH, stroke: '#e5e7eb', 'stroke-width': 1 });
         svg.appendChild(baseline);
         // X-axis labels — skip to avoid crowding
+        // xLabelEvery N > 0 names exactly rows 0, N, 2N…: no thinning, no forced last.
+        const every = Math.floor(Number(props.xLabelEvery) || 0);
         const maxLabels = Math.floor(cW / 55);
-        const step = Math.max(1, Math.ceil(data.length / maxLabels));
+        const step = every > 0 ? every : Math.max(1, Math.ceil(data.length / maxLabels));
         const drawn = [];
         data.forEach((d, i) => {
-            if (i % step !== 0 && i !== data.length - 1)
+            if (i % step !== 0 && (every > 0 || i !== data.length - 1))
                 return;
             const x = type === 'bar' ? barX(i) + barW / 2 : xScale(i);
             const label = svgEl('text');
@@ -159,7 +161,7 @@ function renderCartesian(svg, props, data, W, H) {
         // The last is always drawn, so the one before it can sit closer than a step:
         // it goes when the two would touch (runtime-android's chartXLabels, the same rule).
         const [prev, last] = drawn.slice(-2);
-        if (last && last.x - prev.x < (textWidth(prev.label) + textWidth(last.label)) / 2 + 4) {
+        if (every <= 0 && last && last.x - prev.x < (textWidth(prev.label) + textWidth(last.label)) / 2 + 4) {
             prev.label.remove();
         }
     }
