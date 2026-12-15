@@ -1,0 +1,13 @@
+[package]
+name = "video-clip"
+version = "0.1.0"
+category = "components"
+description = "One part of a YouTube or TikTok video, played in the site's own embedded player"
+license = "MIT"
+
+[compatibility]
+spec = ">=0.1.0"
+
+[source]
+origin = "@spec/components"
+file = "video-clip.spec"
