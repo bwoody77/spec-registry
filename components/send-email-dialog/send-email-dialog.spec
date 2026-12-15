@@ -208,6 +208,11 @@ component SendEmailDialog(
   // UTC (Pacific standard time is -480), so staff in another zone see the
   // school's time. null reads them on the device's own clock.
   clockOffsetMin: number = null,
+  // Each receipt's own offset, by its `at` string ({ '2026-08-06T23:29:03Z':
+  // -360 }), for a school whose clock changes for daylight saving: a summer
+  // receipt read in winter keeps its summer offset. A receipt it does not
+  // name reads on clockOffsetMin.
+  clockOffsets: map = null,
   // The server's limits, checked here first.
   subjectMax: number = 200,
   messageMax: number = 5000,
@@ -294,7 +299,7 @@ component SendEmailDialog(
     // `result` with `messages` is the receipt list; with `sent` and `notSent`,
     // the two lists a host without receipts passes (the header).
     receiptMode: result != null && isList(result.messages)
-    receiptRows: receiptMode ? sedReceiptRows(result.messages, clockOffsetMin) : []
+    receiptRows: receiptMode ? sedReceiptRows(result.messages, clockOffsetMin, clockOffsets) : []
     messageIds: receiptMode ? sedMessageIds(result.messages) : []
     phase: result != null && !resending ? 'sent' : (hasContent ? 'compose' : '')
     offeredTo: hasContent && isList(content.to) ? content.to : []

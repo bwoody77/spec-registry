@@ -270,9 +270,11 @@ fn sedLineName(line: any) -> string {
 }
 
 // One row per address, every message's in order: the first send's, then each
-// resend's. A delivery time reads on `offsetMin` (minutes east of UTC, the
-// school's clock), or on the device's own when it is null (sedClockAt).
-fn sedReceiptRows(messages: any, offsetMin: any) -> list {
+// resend's. A delivery time reads on the offset `offsets` holds for its `at`
+// (a map from the time string to minutes east of UTC: the school's clock at
+// that instant, so a summer send keeps its daylight-saving offset), else on
+// `offsetMin`, else on the device's own clock when both are null (sedClockAt).
+fn sedReceiptRows(messages: any, offsetMin: any, offsets: any) -> list {
   if !isList(messages) { return [] }
   return messages
     |> map(m => isList(m.receipts) ? m.receipts : [])
@@ -281,9 +283,17 @@ fn sedReceiptRows(messages: any, offsetMin: any) -> list {
          key: sedStr(r.id) != '' ? sedStr(r.id) : sedStr(r.email),
          line: sedLineName(r.line),
          address: sedStr(r.email) != '' ? sedStr(r.email) : sedStr(r.name),
-         state: sedReceiptState(r, offsetMin),
+         state: sedReceiptState(r, sedReceiptOffset(r, offsetMin, offsets)),
          receipt: r
        })
+}
+
+// The offset a receipt's time reads on: the one `offsets` names for its `at`,
+// else `offsetMin` (null: the device's).
+fn sedReceiptOffset(r: any, offsetMin: any, offsets: any) -> any {
+  if offsets == null || r == null || sedStr(r.at) == '' { return offsetMin }
+  let off = offsets["{sedStr(r.at)}"]
+  return off == null ? offsetMin : off
 }
 
 // The messages to ask about again.
