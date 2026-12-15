@@ -2000,7 +2000,9 @@ component SendEmailPreview(
     }
 
     block {
-      layout: grid, columns: '56px minmax(0, 1fr)', gap: '3px 10px'
+      // Each label on its value's first baseline (spec#548): the label's
+      // smaller level sat a few px above the value's.
+      layout: grid, columns: '56px minmax(0, 1fr)', gap: '3px 10px', align: baseline
       data-testid: 'send-email-heads'
       // Each cell is a 20px-tall column, text at its top: text() takes no
       // line-height (and a block's `line-height:` is a parse error), so the
@@ -2008,9 +2010,10 @@ component SendEmailPreview(
       // item, so no inherited strut can make a one-line row taller than 20px,
       // and a label stays beside the first line of a wrapped address.
       each headLines as l (l.key) {
+        // No min-height: on the value's baseline, a 20px label cell would sit
+        // lower than the value's and make the row taller.
         block {
           layout: vertical
-          min-height: '20px'
           text(l.label) { color: semantic.text-secondary, style: type.body-sm }
         }
         block {
