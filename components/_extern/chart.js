@@ -5,6 +5,16 @@
  */
 import { createHandle } from './types.js';
 import { DEFAULT_COLORS, sliceColor } from './chart-utils.js';
+/** The colors a chart drew in before the theme reached it, kept for a renderer handed none. */
+const LIGHT_INK = { grid: '#f3f4f6', axis: '#e5e7eb', label: '#6b7280', total: '#374151', caption: '#9ca3af' };
+/** The colors of [ink] that are set: a blank one falls through to the light gray, never to no stroke. */
+function definedInk(ink) {
+    const out = {};
+    for (const [k, v] of Object.entries(ink ?? {}))
+        if (typeof v === 'string' && v !== '')
+            out[k] = v;
+    return out;
+}
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -96,6 +106,10 @@ function renderCartesian(svg, props, data, W, H) {
     const showAxes = props.showAxes !== false;
     const showDots = props.showDots !== false;
     const showGrid = props.showGrid !== false;
+    const ink = { ...LIGHT_INK, ...definedInk(props.ink) };
+    // The border color is a full-strength line; the grid is half of it. The
+    // fallback is already the faint gray, so it is drawn as it is.
+    const gridOpacity = definedInk(props.ink).grid ? { 'stroke-opacity': 0.5 } : {};
     const fmtY = resolveFormatter(props.formatY, (v) => formatNum(Number(v)));
     const fmtX = resolveFormatter(props.formatX, (v) => String(v ?? ''));
     const connectNulls = props.connectNulls === true;
@@ -130,17 +144,17 @@ function renderCartesian(svg, props, data, W, H) {
             const y = yScale(v);
             if (showGrid) {
                 const line = svgEl('line');
-                svgAttr(line, { x1: pad.left, x2: pad.left + cW, y1: y, y2: y, stroke: '#f3f4f6', 'stroke-width': 1 });
+                svgAttr(line, { x1: pad.left, x2: pad.left + cW, y1: y, y2: y, stroke: ink.grid, 'stroke-width': 1, ...gridOpacity });
                 svg.appendChild(line);
             }
             const label = svgEl('text');
-            svgAttr(label, { x: pad.left - 6, y: y + 4, 'text-anchor': 'end', fill: '#6b7280', 'font-size': 11 });
+            svgAttr(label, { x: pad.left - 6, y: y + 4, 'text-anchor': 'end', fill: ink.label, 'font-size': 11 });
             label.textContent = fmtY(v, i);
             svg.appendChild(label);
         }
         // X-axis baseline
         const baseline = svgEl('line');
-        svgAttr(baseline, { x1: pad.left, x2: pad.left + cW, y1: pad.top + cH, y2: pad.top + cH, stroke: '#e5e7eb', 'stroke-width': 1 });
+        svgAttr(baseline, { x1: pad.left, x2: pad.left + cW, y1: pad.top + cH, y2: pad.top + cH, stroke: ink.axis, 'stroke-width': 1 });
         svg.appendChild(baseline);
         // X-axis labels — skip to avoid crowding
         // xLabelEvery N > 0 names exactly rows 0, N, 2N…: no thinning, no forced last.
@@ -153,7 +167,7 @@ function renderCartesian(svg, props, data, W, H) {
                 return;
             const x = type === 'bar' ? barX(i) + barW / 2 : xScale(i);
             const label = svgEl('text');
-            svgAttr(label, { x, y: pad.top + cH + 16, 'text-anchor': 'middle', fill: '#6b7280', 'font-size': 11 });
+            svgAttr(label, { x, y: pad.top + cH + 16, 'text-anchor': 'middle', fill: ink.label, 'font-size': 11 });
             label.textContent = fmtX(d[xKey], i);
             svg.appendChild(label);
             drawn.push({ x, label });
@@ -270,6 +284,7 @@ function renderCartesian(svg, props, data, W, H) {
 function renderPie(svg, props, data, W, H, isDonut) {
     const labelKey = props.labelKey ?? 'label';
     const valueKey = props.valueKey ?? 'value';
+    const ink = { ...LIGHT_INK, ...definedInk(props.ink) };
     const fmtY = resolveFormatter(props.formatY, (v) => formatNum(Number(v)));
     const values = data.map(d => Math.max(Number(d[valueKey]) || 0, 0));
     const total = values.reduce((a, b) => a + b, 0) || 1;
@@ -333,11 +348,11 @@ function renderPie(svg, props, data, W, H, isDonut) {
     // Center label for donut
     if (isDonut) {
         const tl = svgEl('text');
-        svgAttr(tl, { x: cx, y: cy + 5, 'text-anchor': 'middle', fill: '#374151', 'font-size': 14, 'font-weight': 700 });
+        svgAttr(tl, { x: cx, y: cy + 5, 'text-anchor': 'middle', fill: ink.total, 'font-size': 14, 'font-weight': 700 });
         tl.textContent = fmtY(total, 0);
         svg.appendChild(tl);
         const sub = svgEl('text');
-        svgAttr(sub, { x: cx, y: cy + 19, 'text-anchor': 'middle', fill: '#9ca3af', 'font-size': 10 });
+        svgAttr(sub, { x: cx, y: cy + 19, 'text-anchor': 'middle', fill: ink.caption, 'font-size': 10 });
         sub.textContent = 'total';
         svg.appendChild(sub);
     }

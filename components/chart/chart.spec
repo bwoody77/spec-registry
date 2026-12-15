@@ -92,6 +92,17 @@ component Chart(
     resolvedSeries: resolveSeries(type, series, yKey, color, colors)
     legendItems: isPie ? resolveSegmentMeta(data, colors, labelKey, colorKey) : resolvedSeries
     showLegendBar: showLegend && (isPie || resolvedSeries.length > 1)
+    // The frame's colors, from the theme, so a dark theme draws dark grid
+    // lines and labels (bwoody77/cf#303). The renderer draws the grid in the
+    // border color at half strength, and keeps its old light grays for any
+    // color it is not handed.
+    ink: {
+      grid: semantic.border,
+      axis: semantic.border,
+      label: semantic.text-muted,
+      total: semantic.text-secondary,
+      caption: semantic.text-tertiary
+    }
   }
 
   block {
@@ -135,6 +146,7 @@ component Chart(
         formatY: formatY
         xLabelEvery: xLabelEvery
         yTicks: yTicks
+        ink: ink
       }
     }
 
