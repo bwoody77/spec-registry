@@ -1,0 +1,22 @@
+{
+  "Attach a file": {
+    "value": "Adjuntar un archivo",
+    "draft": true
+  },
+  "Attached": {
+    "value": "Adjuntos",
+    "draft": true
+  },
+  "Open": {
+    "value": "Abrir",
+    "draft": true
+  },
+  "Open {f.filename}": {
+    "value": "Abrir {f.filename}",
+    "draft": true
+  },
+  "Remove {f.filename}": {
+    "value": "Quitar {f.filename}",
+    "draft": true
+  }
+}

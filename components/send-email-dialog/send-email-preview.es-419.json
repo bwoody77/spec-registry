@@ -1,0 +1,34 @@
+{
+  "Copy for": {
+    "value": "Copia para",
+    "draft": true
+  },
+  "Email preview": {
+    "value": "Vista previa del correo",
+    "draft": true
+  },
+  "HTML": {
+    "value": "HTML",
+    "draft": true
+  },
+  "HTML or plain text": {
+    "value": "HTML o texto sin formato",
+    "draft": true
+  },
+  "Loading the preview…": {
+    "value": "Cargando la vista previa…",
+    "draft": true
+  },
+  "Plain text": {
+    "value": "Texto sin formato",
+    "draft": true
+  },
+  "The preview didn't load. You can still send.": {
+    "value": "La vista previa no se cargó. Aún puedes enviar.",
+    "draft": true
+  },
+  "Try again": {
+    "value": "Intentar de nuevo",
+    "draft": true
+  }
+}

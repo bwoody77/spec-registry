@@ -1,0 +1,10 @@
+{
+  "Off": {
+    "value": "No",
+    "draft": true
+  },
+  "On": {
+    "value": "Sí",
+    "draft": true
+  }
+}

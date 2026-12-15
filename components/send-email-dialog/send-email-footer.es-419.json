@@ -1,0 +1,10 @@
+{
+  "Cancel": {
+    "value": "Cancelar",
+    "draft": true
+  },
+  "Sending…": {
+    "value": "Enviando…",
+    "draft": true
+  }
+}

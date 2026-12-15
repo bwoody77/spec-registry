@@ -1,0 +1,10 @@
+{
+  "Resend to {address}": {
+    "value": "Reenviar a {address}",
+    "draft": true
+  },
+  "Resend…": {
+    "value": "Reenviar…",
+    "draft": true
+  }
+}

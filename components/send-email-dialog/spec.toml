@@ -1,6 +1,6 @@
 [package]
 name = "send-email-dialog"
-version = "0.10.3"
+version = "0.11.0"
 category = "components"
 description = "Review an email to people the host offers, edit it, send it, and see who it reached"
 license = "MIT"
@@ -11,3 +11,14 @@ spec = ">=0.1.0"
 [source]
 origin = "@spec/components"
 file = "send-email-dialog.spec"
+# The package's other files (avento-apps#308): publish and install carry them
+# all in this one version, so an app names only send-email-dialog.
+parts = [
+  "send-email-files.spec",
+  "send-email-fns.spec",
+  "send-email-footer.spec",
+  "send-email-lines.spec",
+  "send-email-options.spec",
+  "send-email-preview.spec",
+  "send-email-receipts.spec",
+]
