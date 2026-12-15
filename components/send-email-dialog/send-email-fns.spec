@@ -348,6 +348,15 @@ fn sedOptionValues(options: any) -> map {
   return options |> map(o => [sedStr(o.key), o.value == true]) |> fromEntries
 }
 
+// Whether the "what the email adds" row shows (spec#553): when it is given,
+// unless its `option` names a switch that is off. A key no switch has shows it.
+fn sedAddedOn(added: any, values: any) -> boolean {
+  if added == null { return false }
+  let key = sedStr(added.option)
+  if key == '' || values == null { return true }
+  return (entries(values) |> filter(e => e[0] == key && e[1] == false)).length == 0
+}
+
 // What send and preview carry beyond the words: files and switches, each only
 // when the host gave them, so a host that gives neither gets what it always got.
 fn sedSendExtras(hasFiles: boolean, files: any, hasOptions: boolean, values: any) -> map {

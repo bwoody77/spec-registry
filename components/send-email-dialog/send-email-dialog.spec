@@ -90,8 +90,11 @@
 // place in the list as `link(i)`; the host opens what the email's would.
 //
 // `added` names, under the message, what the email adds by itself, so the
-// sender knows without opening the preview: { button?, text? } (a Pay online
-// button, who is paid).
+// sender knows without opening the preview: { button?, text?, option? } (a Pay
+// online button, who is paid). `option` names the switch in `options` the row
+// belongs to: while that switch is off the row is hidden, so the sender is not
+// told a link goes that won't (spec#553). With no `option`, or one naming no
+// switch the host gave, the row shows.
 //
 // PREVIEW (avento-apps#271). With `canPreview`, the title row has two tabs,
 // Edit and Preview, and Send works from either. Opening Preview emits
@@ -169,7 +172,8 @@ component SendEmailDialog(
   links: list = [],
   // A line under the message ('' none).
   note: text = '',
-  // What the email adds by itself: { button?, text? } (null none).
+  // What the email adds by itself: { button?, text?, option? } (null none);
+  // `option` is the key of the switch it follows (see the header).
   added: map = null,
   // The Preview tab, and the host's answer to `preview` (see the header).
   canPreview: boolean = false,
@@ -368,7 +372,7 @@ component SendEmailDialog(
     messageErr: sedProblemFor(shownProblems, 'message')
     // A refused attach says why first; Send's check after.
     filesErr: fileErr != '' ? fileErr : sedProblemFor(shownProblems, 'files')
-    hasAdded: added != null
+    hasAdded: sedAddedOn(added, optionValues)
     addedButton: added != null ? sedStr(added.button) : ''
     addedText: added != null ? sedStr(added.text) : ''
     showTabs: canPreview && phase == 'compose' && !nobody
