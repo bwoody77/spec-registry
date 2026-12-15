@@ -102,7 +102,7 @@ component ActionSheet(
                 style: type.body-md
                 color: match action.destructive {
                   true -> "rgb(239, 68, 68)",
-                  _ -> semantic.accent
+                  _ -> semantic.interactive
                 }
               }
             }
@@ -123,7 +123,7 @@ component ActionSheet(
 
           text("Cancel") {
             style: type.body-md-strong
-            color: semantic.accent
+            color: semantic.interactive
           }
         }
       }
