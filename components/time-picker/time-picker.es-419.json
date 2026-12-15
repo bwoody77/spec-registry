@@ -1,14 +1,18 @@
 {
-  "Hr": {
+  "Not a time. Try 1730 or 17:30.": {
+    "value": "No es una hora. Pruebe 1730 o 17:30.",
+    "draft": true
+  },
+  "Not a time. Try 530p or 5:30 PM.": {
+    "value": "No es una hora. Pruebe 530p o 5:30 PM.",
+    "draft": true
+  },
+  "Suggested times": {
+    "value": "Horas sugeridas",
+    "draft": true
+  },
+  "Time": {
     "value": "Hora",
-    "draft": true
-  },
-  "Min": {
-    "value": "Min",
-    "draft": true
-  },
-  "Time picker": {
-    "value": "Selector de hora",
     "draft": true
   }
 }

@@ -73,4 +73,28 @@ export function focusNextField(e) {
     // Focus scrolls the box into view; a phone keeps it above its keyboard.
     next.focus();
 }
+/**
+ * Select the whole text of the focused box after the click or Tab that focused
+ * it, so the next keystroke REPLACES a filled TimePicker's time instead of
+ * adding to it (Vector's selectActiveInputAfterRender, input-focus.js).
+ *
+ * Called from the box's focus handler, where two things would undo a selection
+ * made at once: the runtime's render after the handler (a macrotask, setTimeout
+ * 0, is late enough), and a mouse click, which focuses on mousedown and places
+ * the caret on mouseup. That one mouseup is prevented and re-selects; it is
+ * dropped after half a second, so a later click meant to place the caret still
+ * does. iOS and Android lower this extern to a no-op (SWIFT_RUNTIME_EXTERNS,
+ * COMPOSE_RUNTIME_EXTERNS).
+ */
+export function selectFocusedText() {
+    const el = typeof document !== 'undefined' ? document.activeElement : null;
+    if (!(el instanceof HTMLInputElement) && !(el instanceof HTMLTextAreaElement))
+        return;
+    const select = () => { if (document.activeElement === el)
+        el.select(); };
+    setTimeout(select, 0);
+    const onMouseUp = (e) => { e.preventDefault(); select(); };
+    el.addEventListener('mouseup', onMouseUp, { once: true });
+    setTimeout(() => el.removeEventListener('mouseup', onMouseUp), 500);
+}
 //# sourceMappingURL=field-next.js.map
