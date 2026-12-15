@@ -93,26 +93,35 @@ component Snackbar(
         }
 
         // White, not the theme's accent: the ground is this dark in every theme.
+        // The 44px button is the touch box and stays transparent; the block
+        // inside it draws the outline, 32px high, so the bar keeps space above
+        // and below it and the label reads as a button (spec#550).
         button {
           visibility: hasAction
           type: "button"
           min-width: 44px
           min-height: 44px
-          padding-x: 8px
-          padding-y: 0px
+          padding: 0px
           border: "none"
-          border-radius: 8px
           background: "transparent"
           cursor: "pointer"
           layout: horizontal, align: center, justify: center
           on click: doAction()
-          on hover {
-            background: "rgba(255, 255, 255, 0.1)"
-          }
 
-          text(actionLabel) {
-            color: "white"
-            style: type.label-md-strong
+          block {
+            min-height: 32px
+            padding-x: 12px
+            border: "1px solid rgba(255, 255, 255, 0.5)"
+            border-radius: 8px
+            layout: horizontal, align: center, justify: center
+            on hover {
+              background: "rgba(255, 255, 255, 0.1)"
+            }
+
+            text(actionLabel) {
+              color: "white"
+              style: type.label-md-strong
+            }
           }
         }
 
