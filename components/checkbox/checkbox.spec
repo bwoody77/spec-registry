@@ -37,7 +37,8 @@ component Checkbox(
   // label take taps in a box at least 44px tall and wide, centered on them,
   // while they draw and lay out exactly as before. On the web the box applies
   // below 768px; on Android it applies at every width, at least 44dp each way
-  // (spec#541); on iOS the native control ignores it. On the web a transparent,
+  // (spec#541), and on iOS at every width, at least 44pt each way (spec#547).
+  // On the web a transparent,
   // aria-hidden child carries it; at 768px and up, on the web, the child is the
   // control's own box. Off by default: turn it on where there is room, about 12px above
   // and below (and at the sides of one with no label), since the box takes
