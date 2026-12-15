@@ -35,12 +35,18 @@ component SendEmailFiles(
   block {
     layout: horizontal, gap: 10px, align: start
     data-testid: testId
-    block {
-      visibility: label
-      width: labelWidth
-      // Beside a file's box when there is one, else beside the bare link.
-      padding: files.length > 0 ? '7px 0 0 0' : '0'
-      text('Attached') { color: semantic.text-secondary, style: type.body-sm }
+    // A match, not `visibility:`: a hidden label stays in the DOM, so the
+    // Preview tab (label: false) would carry a second "Attached".
+    match label {
+      true -> {
+        block {
+          width: labelWidth
+          // Beside a file's box when there is one, else beside the bare link.
+          padding: files.length > 0 ? '7px 0 0 0' : '0'
+          text('Attached') { color: semantic.text-secondary, style: type.body-sm }
+        }
+      }
+      _ -> {}
     }
     block {
       grow: true
