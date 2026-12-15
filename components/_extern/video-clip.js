@@ -254,6 +254,12 @@ function handle(w, e) {
             if (w.opts.autoplay)
                 command(w, 'play');
         }
+        else if (w.opts.autoplay) {
+            // The URL's autoplay=1 is a request the browser may refuse (no user
+            // gesture reached the frame); playVideo from the page that was clicked
+            // starts it (menu#19: a headless Chrome left it unstarted half the time).
+            command(w, 'play');
+        }
         if (e.kind === 'ready')
             return;
     }
