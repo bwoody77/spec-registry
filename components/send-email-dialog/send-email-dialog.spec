@@ -149,7 +149,9 @@
 // Emits: close · send({ requestId, to: [id], cc: [id], subject, message }) · side · link(i)
 //   · preview({ ask, to, cc, subject, message, copyFor }) · suggest(text)
 //   · resend(receipt) · refresh(messageIds)
-//   · open(file)
+//   · open(file) · option({ key, on })
+// `option` says a switch was turned on or off, as it happens, for a host whose
+// files or Open follow a switch; its value also goes with send and preview.
 // send and preview also carry `attachments` (the files on the email now) when
 // the host gave `attachments`, and `options` ({ key: on }) when it gave `options`.
 // When `addresses` is 'typed', send is { requestId, to, cc, bcc, subject, message }, each
@@ -545,6 +547,9 @@ component SendEmailDialog(
     setOption(change) {
       optionValues = sedSetOption(optionValues, change.key, change.on)
       touched = true
+      // The host may follow a switch while the form is open (Vector's charter
+      // statement: its "last 90 days" switch picks the PDF that Open shows).
+      emit("option", { key: change.key, on: change.on })
     }
     // The host opens it: it knows where a stored file is, and holds a new one.
     openFile(i) {
