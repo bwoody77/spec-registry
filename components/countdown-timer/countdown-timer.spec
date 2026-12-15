@@ -93,9 +93,9 @@ component CountdownTimer(
     }
   }
 
+  // No width: it fills what it is given, its padding inside that.
   block {
     layout: vertical, gap: 6px
-    width: 100%
     background: ground
     border: edge
     border-radius: 12px
@@ -124,24 +124,25 @@ component CountdownTimer(
         }
       }
 
-      match phase {
-        'running' -> {
-          Button(label: t('Stop'), variant: 'secondary', iconLeft: 'x', ariaLabel: stopName, touch: true) { on click: emit('stop') }
-        }
-        'up' -> {
-          block {
-            layout: horizontal, gap: 8px, align: center
-            block {
-              visibility: moreSeconds > 0
-              Button(label: moreLabel, variant: 'secondary', ariaLabel: moreName, touch: true) { on click: emit('more') }
-            }
-            Button(label: t('Stop alarm'), ariaLabel: alarmName, touch: true) { on click: emit('dismiss') }
-          }
-        }
-        _ -> {
-          Button(label: t('Undo'), variant: 'secondary', iconLeft: 'rotate-ccw', ariaLabel: undoName, touch: true) { on click: emit('undo') }
-        }
+      block {
+        visibility: phase == 'running'
+        Button(label: t('Stop'), variant: 'secondary', iconLeft: 'x', ariaLabel: stopName, touch: true) { on click: emit('stop') }
       }
+      block {
+        visibility: phase == 'stopped'
+        Button(label: t('Undo'), variant: 'secondary', iconLeft: 'rotate-ccw', ariaLabel: undoName, touch: true) { on click: emit('undo') }
+      }
+    }
+
+    // Up: its buttons get a row of their own, so the words keep their width.
+    block {
+      visibility: isUp
+      layout: horizontal, gap: 8px, align: center, justify: end
+      block {
+        visibility: moreSeconds > 0
+        Button(label: moreLabel, variant: 'secondary', ariaLabel: moreName, touch: true) { on click: emit('more') }
+      }
+      Button(label: t('Stop alarm'), ariaLabel: alarmName, touch: true) { on click: emit('dismiss') }
     }
 
     block {
