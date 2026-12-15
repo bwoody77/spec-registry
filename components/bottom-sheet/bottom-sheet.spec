@@ -205,10 +205,15 @@ component BottomSheet(
         }
       }
 
-      // Content
+      // Content. Padded by the left, right and bottom safe areas, so a side
+      // navigation bar or cutout in landscape (and the bottom bar) never covers
+      // a row, while the sheet's own background still reaches every edge
+      // (spec#531).
       block {
         grow: true
         overflow: "auto"
+        padding-left: env(safe-area-inset-left)
+        padding-right: env(safe-area-inset-right)
         padding-bottom: env(safe-area-inset-bottom)
         scroll-boundary: "contain"
         @children
