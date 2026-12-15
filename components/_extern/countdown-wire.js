@@ -8,15 +8,17 @@
  * stops it, and stops when the component goes (its `delay` timers are cleared
  * on unmount). On iOS the same call is `specCountdownBeep` (a system sound).
  *
- * A browser lets a page make sound only after the user has tapped or typed in
- * it, so `countdownArm()` (called when a timer mounts) unlocks the audio on the
- * next tap or key anywhere on the page: the tap that started the timer has
- * usually already happened, and the next one (any button) counts.
+ * A browser lets a page make sound only once the user has tapped or typed in
+ * it, and iPhone Safari counts only the end of a tap (touchend, pointerup,
+ * click) or a key, not its start. So from the moment this module loads, the
+ * page listens for those and unlocks the audio on the first one: the tap that
+ * starts the first timer unlocks it, and after a reload the first tap anywhere
+ * does. Once the audio runs it stops listening. `countdownArm()` (called when a
+ * timer mounts) makes sure it is listening.
  *
  * Both return `null` so they can stand as statements in an action.
  */
 let ctx = null;
-let armed = false;
 function context() {
     if (ctx)
         return ctx;
@@ -63,23 +65,49 @@ export function countdownBeep() {
     });
     return null;
 }
-/** Unlock the sound on the page's next tap or key; once per page. */
+const GESTURES = ['touchend', 'pointerup', 'click', 'keydown'];
+let listening = false;
+/** Unlock the audio inside the user's gesture: resume it, and play a silent sample, as older Safari asks. */
+function unlock() {
+    const c = context();
+    if (!c)
+        return;
+    wake(c);
+    try {
+        const source = c.createBufferSource();
+        source.buffer = c.createBuffer(1, 1, 22050);
+        source.connect(c.destination);
+        source.start(0);
+    }
+    catch { /* the resume is enough here */ }
+    if (c.state === 'running')
+        stopListening();
+}
+function listen() {
+    if (listening || typeof document === 'undefined')
+        return;
+    listening = true;
+    for (const type of GESTURES)
+        document.addEventListener(type, unlock, { capture: true });
+}
+function stopListening() {
+    if (!listening || typeof document === 'undefined')
+        return;
+    listening = false;
+    for (const type of GESTURES)
+        document.removeEventListener(type, unlock, { capture: true });
+}
+// From load: the tap that starts the first timer is already heard.
+listen();
+/** Make sure the page unlocks the sound on its next tap or key; once per page. */
 export function countdownArm() {
-    if (armed || typeof document === 'undefined')
-        return null;
-    armed = true;
-    const unlock = () => {
-        const c = context();
-        if (c)
-            wake(c);
-    };
-    document.addEventListener('pointerdown', unlock, { capture: true });
-    document.addEventListener('keydown', unlock, { capture: true });
+    listen();
     return null;
 }
-/** Tests only: forget the context and the arming. */
+/** Tests only: forget the context, and listen again. */
 export function resetCountdownAudio() {
+    stopListening();
     ctx = null;
-    armed = false;
+    listen();
 }
 //# sourceMappingURL=countdown-wire.js.map

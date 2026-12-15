@@ -1,6 +1,6 @@
 [package]
 name = "countdown-timer"
-version = "0.1.2"
+version = "0.1.3"
 category = "components"
 description = "One running timer: what it is for, the time left counting down, Stop, and an alarm once it is up"
 license = "MIT"
