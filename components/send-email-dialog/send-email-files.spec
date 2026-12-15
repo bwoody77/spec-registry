@@ -59,7 +59,15 @@ component SendEmailFiles(
             border-radius: 8px
             background: chipBg
             data-testid: 'send-email-file'
-            Icon(name: 'file-text', size: 16, color: semantic.text-tertiary)
+            // Its own 16px: a flex item shrinks, and a wrapped or cut name beside
+            // it squeezed the icon to about 10px wide. Spec has no flex-shrink, so
+            // the min-width equal to the width holds it.
+            block {
+              width: 16px
+              min-width: 16px
+              layout: horizontal, align: center
+              Icon(name: 'file-text', size: 16, color: semantic.text-tertiary)
+            }
             // One line: a long name is cut short with an ellipsis, never broken;
             // with wrapName it wraps instead.
             text(sedStr(f.filename)) { color: semantic.text-primary, style: type.body-md, white-space: wrapName ? 'normal' : 'nowrap', text-overflow: wrapName ? 'clip' : 'ellipsis', overflow: wrapName ? 'visible' : 'hidden' }
