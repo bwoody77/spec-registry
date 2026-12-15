@@ -147,7 +147,7 @@ component BottomTabBar(
           height: 56px
           margin-top: -26px
           border-radius: 999px
-          background: activeTab == tab.id ? semantic.accent : semantic.surface-hover
+          background: activeTab == tab.id ? semantic.interactive : semantic.surface-hover
           border: "3px solid " + semantic.surface
           shadow: activeTab == tab.id ? elevation.floating : elevation.raised
           layout: horizontal, justify: center, align: center
@@ -166,7 +166,7 @@ component BottomTabBar(
         block {
           visibility: !(raisedTabId != "" && raisedTabId == tab.id)
           position: "relative"
-          Icon(name: tab.icon, size: "22px", color: activeTab == tab.id ? semantic.accent : semantic.text-tertiary)
+          Icon(name: tab.icon, size: "22px", color: activeTab == tab.id ? semantic.interactive : semantic.text-tertiary)
 
           // Attention dot (`dotTabIds`): 8px, the interactive blue, centred
           // just inside the icon's top-right corner. Platform tokens only.
@@ -186,7 +186,7 @@ component BottomTabBar(
         text(tab.label) {
           visibility: showLabels == true
           style: type.caption
-          color: activeTab == tab.id ? semantic.accent : semantic.text-tertiary
+          color: activeTab == tab.id ? semantic.interactive : semantic.text-tertiary
         }
 
         // Active indicator. Suppressed on the raised tab: the disc's own fill
@@ -197,7 +197,7 @@ component BottomTabBar(
           width: 24px
           height: 2px
           border-radius: 1px
-          background: semantic.accent
+          background: semantic.interactive
           position: "absolute"
           top: 0px
           left: 50%
