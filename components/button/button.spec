@@ -24,6 +24,9 @@
 //                  the button, and at least 44px wide too on an icon-only one;
 //                  it draws the same (Vector #7149, spec#538). On the web below
 //                  768px, on Android (spec#541) and iOS (spec#547) at every width
+//   tall           opt in: the button DRAWS at least 44px tall, and at least
+//                  44px wide too on an icon-only one: on the web below 768px,
+//                  on Android and iOS at every width (discgolf#175)
 //
 // PRESSED IS A PAINT UNTIL YOU SAY WHAT IT MEANS.
 //   `pressed` darkens the background and insets the shadow. That is all it did:
@@ -228,7 +231,19 @@ component Button(
   // it (a list toolbar's padding above and below, and on an icon-only button
   // room at the sides). It does not reach past a `truncate` button, whose
   // overflow clips it.
-  touch:        boolean = false
+  touch:        boolean = false,
+  // `tall` (discgolf#175): the button is DRAWN at the 44px phone tap size,
+  // not only tapped there. `touch` leaves an md button drawn about 36px tall
+  // (an outline adds 2px), which reads as small beside a finger on a page
+  // whose main buttons are tapped one-handed. On, the button is at least
+  // 44px tall, and an icon-only one at least 44px wide too; the label and
+  // icon keep their size and sit centered. On the web it applies below
+  // 768px (the threshold `touch` uses) and draws exactly as without it at
+  // 768px and up; on Android and iOS it applies at every width. Off by
+  // default, so every existing button draws as before. It does not imply
+  // `touch`: a tall button is already a finger high, and a labeled one is as
+  // wide as its label.
+  tall:         boolean = false
 ) {
   // `touch`'s threshold for the icon-only width floor: the 768px its
   // `responsive(44px, md: 0px)` height floor turns off at. One MediaQueryList
@@ -242,6 +257,10 @@ component Button(
     // the floor is read off `@viewport`. A labeled button's box keeps its
     // own width.
     touchMinWidth: isIconOnly && !md ? '44px' : '0px'
+    // `tall`'s drawn floors. '' sets no style, so a button without it, or
+    // at 768px and up, renders exactly what it did before the prop.
+    tallMinHeight: tall && !md ? '44px' : ''
+    tallMinWidth: tall && isIconOnly && !md ? '44px' : ''
     hasIconLeft: iconLeft != ""
     hasIconRight: iconRight != ""
     effectiveLabel: loading && loadingLabel != "" ? loadingLabel : label
@@ -375,6 +394,8 @@ component Button(
     padding-x: padX
     padding-y: padY
     width: btnWidth
+    min-height: tallMinHeight
+    min-width: tallMinWidth
     overflow: clipOverflow
     border-radius: radius
     shadow: match pressed {
