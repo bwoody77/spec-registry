@@ -54,7 +54,8 @@
 // check. The control takes taps in a box at least 44px tall and wide, centered
 // on it, while it draws and lays out exactly as before. On the web the box
 // applies below 768px; on Android it applies at every width, at least 44dp each
-// way (spec#541); on iOS the native control ignores it. On the web a transparent,
+// way (spec#541), and on iOS at every width, at least 44pt each way (spec#547).
+// On the web a transparent,
 // aria-hidden child carries it, and a tap on it is a tap on the control; at
 // 768px and up, on the web, the child is the control's own box. Off by default:
 // turn it on where there is room, about 10px above and below a 24px switch,
