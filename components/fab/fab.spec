@@ -45,7 +45,7 @@ component FAB(
       height: btnSize
       min-width: btnSize
       border-radius: label != "" ? "28px" : "50%"
-      background: semantic.accent
+      background: semantic.interactive
       shadow: elevation.raised
       cursor: "pointer"
       layout: horizontal, align: center, justify: center, gap: 8px
@@ -66,11 +66,11 @@ component FAB(
         transform: "scale(0.95)"
       }
 
-      Icon(name: icon, size: iconSize, color: "white")
+      Icon(name: icon, size: iconSize, color: semantic.on-interactive)
 
       text(label) {
         visibility: label != ""
-        color: "white"
+        color: semantic.on-interactive
         style: type.label-md-strong
       }
     }
