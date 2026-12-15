@@ -273,6 +273,9 @@ function handle(w, e) {
     if (e.kind !== 'time')
         return;
     const end = seconds(w.opts.end);
+    // A seek back before `end` in the player's own controls: stop there again.
+    if (w.ended && end > 0 && e.seconds < end - 0.5)
+        w.ended = false;
     if (end > 0 && e.seconds >= end && !w.ended) {
         command(w, 'pause');
         w.ended = true;
@@ -282,7 +285,10 @@ function handle(w, e) {
         return;
     }
     const now = Date.now();
-    if (e.seconds !== w.lastTime && now - w.sentAt >= TIME_EVERY_MS) {
+    // A new whole second always goes out, so a pause just after one is not left
+    // a second behind (a page marking "start here" reads the last time).
+    const newSecond = Math.floor(e.seconds) !== Math.floor(w.lastTime);
+    if (e.seconds !== w.lastTime && (newSecond || now - w.sentAt >= TIME_EVERY_MS)) {
         w.lastTime = e.seconds;
         w.sentAt = now;
         w.onClip('time', e.seconds);
