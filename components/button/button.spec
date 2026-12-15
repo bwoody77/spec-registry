@@ -1,6 +1,7 @@
-// Button — native <button> with event forwarding.
+// Button — native <button> with event forwarding, or a link drawn as one.
 //
-// Renders the `button` primitive (compiler emits <button>). Accepts:
+// Renders the `button` primitive (compiler emits <button>), or with an `href`
+// the `link` primitive (<a>; see LINK BELOW). Accepts:
 //   label          text label (or aria-label when iconOnly is set)
 //   variant        primary | secondary | ghost | destructive | destructive-outline
 //                  | outline | primary-outline | link | warning
@@ -27,6 +28,25 @@
 //   tall           opt in: the button DRAWS at least 44px tall, and at least
 //                  44px wide too on an icon-only one: on the web below 768px,
 //                  on Android and iOS at every width (discgolf#175)
+//   href           opt in: an outside address; the Button is a link to it
+//   target         where an href opens on the web ('_blank', a new tab)
+//
+// A LINK DRAWN AS A BUTTON (href, discgolf#176).
+//   Nothing in Spec opens a URL from an action, so an app that wanted a
+//   "Directions" button beside its "Report" and "Rate" wrote its own copy of
+//   this file's tokens on `link()` (ParFlight's LinkButton). With a non-empty
+//   `href` the root is that `link(href)`: target (default '_blank'),
+//   rel="noopener", the same padding, fill, border, shadow, hover, label,
+//   icons, `touch` box, `tall` floor, `ariaLabel` and `testId` as the button, and `on click`
+//   still fires, before the browser follows it. On iOS (which lowers Button by
+//   name) and Android a tap hands the URL to the system's handler, as a
+//   `link(url)` tap does (spec#400): Safari, the maps app.
+//   A link leaves out what only a button means: `disabled`, `loading` (no
+//   spinner), `pressed`, `toggle` and `disclosure`. One that must not open
+//   leaves `href` out, or '', and is the button again: an empty href never
+//   draws a link that goes nowhere.
+//   The two roots are one `match`; a root match of one element an arm still
+//   dissolves the component's wrapper, so either is its caller's flex item.
 //
 // PRESSED IS A PAINT UNTIL YOU SAY WHAT IT MEANS.
 //   `pressed` darkens the background and insets the shadow. That is all it did:
@@ -243,7 +263,17 @@ component Button(
   // default, so every existing button draws as before. It does not imply
   // `touch`: a tall button is already a finger high, and a labeled one is as
   // wide as its label.
-  tall:         boolean = false
+  tall:         boolean = false,
+  // `href` (discgolf#176): an outside address, and the Button is a link to it.
+  // Non-empty, the root is Spec's `link()` (an <a>) instead of a `button`, with
+  // the same look from the same props, so "Directions" beside "Report" reads as
+  // one of a row of buttons. On iOS and Android a tap hands the URL to the
+  // system (Safari, the maps app; spec#400). '' (the default) is the button it
+  // always was. See the header for what a link leaves out.
+  href:         string  = "",
+  // Where the link opens: a new tab by default, always with rel="noopener".
+  // Only read with an `href`; the phones always hand the URL to the system.
+  target:       string  = "_blank"
 ) {
   // `touch`'s threshold for the icon-only width floor: the 768px its
   // `responsive(44px, md: 0px)` height floor turns off at. One MediaQueryList
@@ -357,6 +387,51 @@ component Button(
 
     // `touch`: the tap box is placed against the button. '' sets no style.
     touchPosition: touch ? "relative" : ""
+
+    // `href` (see the prop): which root draws. Both read the paint below, so a
+    // link and a button with the same props look the same.
+    isLink: href != ""
+    // The variant's resting fill and shadow, and its hover fill; a pressed
+    // button swaps in its own (a link is never pressed).
+    restBackground: match variant {
+      "primary" -> semantic.interactive,
+      "secondary" -> semantic.surface,
+      "ghost" -> "transparent",
+      "destructive" -> semantic.destructive,
+      "destructive-outline" -> semantic.surface,
+      "outline" -> semantic.surface,
+      "primary-outline" -> semantic.surface,
+      "warning" -> semantic.warning-bg,
+      "link" -> "transparent",
+      _ -> semantic.interactive
+    }
+    // warning is a TINT under a dark label, so it presses and hovers to a
+    // deeper tint (warning-bg-strong), the way destructive-outline steps to
+    // destructive-bg. It used warning-hover, the shade a SOLID warning fill
+    // darkens to: the brown label on dark amber read at ~1.4:1.
+    hoverBackground: match variant {
+      "primary" -> semantic.interactive-hover,
+      "secondary" -> semantic.surface-hover,
+      "ghost" -> semantic.surface-hover,
+      "destructive" -> semantic.destructive-hover,
+      "destructive-outline" -> semantic.destructive-bg,
+      "outline" -> semantic.interactive-bg,
+      "primary-outline" -> semantic.interactive-bg,
+      "warning" -> semantic.warning-bg-strong,
+      "link" -> "transparent",
+      _ -> semantic.interactive-hover
+    }
+    rootBackground: pressed ? hoverBackground : restBackground
+    restShadow: variant == "link" ? "none" : token.btn-shadow
+    rootShadow: pressed ? "inset 0 1px 3px rgba(0,0,0,0.2)" : restShadow
+    rootBorder: match variant {
+      "secondary" -> borders.default,
+      "destructive-outline" -> outlineBorder,
+      "outline"   -> borders.interactive,
+      "primary-outline" -> primaryOutlineBorder,
+      "warning"   -> borders.warning,
+      _ -> "none"
+    }
   }
 
   // NOTE: Conditional rendering uses `visibility:` on always-emitted nodes
@@ -374,211 +449,276 @@ component Button(
   // correctly affects only the wrapper. Empty `Icon(name: "")` calls (when
   // iconLeft/Right are not set) are tolerated by the Icon component (renders
   // a decorative aria-hidden SVG with no path).
-  button {
-    disabled: disabled || loading
-    // Dynamic `aria-label:` compiles to a reactive bindAttr (ai-reference.md
-    // rule 31), so this tracks `loading` flipping the label the same way the
-    // visible text does.
-    aria-label: accessibleName
-    aria-pressed: ariaPressed
-    aria-expanded: ariaExpanded
-    data-testid: testIdAttr
-    position: touchPosition
-    // `justify:` takes an expression (ast-to-ir.ts `buildMappedAlignment`),
-    // which lowers to a bindStyle carrying Spec's word→CSS table inline — so
-    // "start" reaches the element as `flex-start` and "between" as
-    // `space-between`, matching what a literal keyword emits. `align:` stays
-    // the static `center`: the cross axis of a one-line row has nothing to
-    // decide.
-    layout: horizontal, align: center, justify: justify, gap: spacing.2
-    padding-x: padX
-    padding-y: padY
-    width: btnWidth
-    min-height: tallMinHeight
-    min-width: tallMinWidth
-    overflow: clipOverflow
-    border-radius: radius
-    shadow: match pressed {
-      true -> "inset 0 1px 3px rgba(0,0,0,0.2)",
-      _ -> match variant {
-        "link" -> "none",
-        _ -> token.btn-shadow
-      }
-    }
-    font-weight: token.btn-fontWeight
-    text-transform: token.btn-textTransform
-    letter-spacing: token.btn-letterSpacing
-    transition: transition.interactive-full
-    cursor: match isInactive {
-      true -> "default",
-      _ -> "pointer"
-    }
-    opacity: match loading {
-      true -> 0.7,
-      _ -> match disabled {
-        true -> 0.5,
-        _ -> 1
-      }
-    }
-    // warning is a TINT under a dark label, so it presses and hovers to a
-    // deeper tint (warning-bg-strong), the way destructive-outline steps to
-    // destructive-bg. It used warning-hover, the shade a SOLID warning fill
-    // darkens to: the brown label on dark amber read at ~1.4:1.
-    background: match pressed {
-      true -> match variant {
-        "primary" -> semantic.interactive-hover,
-        "secondary" -> semantic.surface-hover,
-        "ghost" -> semantic.surface-hover,
-        "destructive" -> semantic.destructive-hover,
-        "destructive-outline" -> semantic.destructive-bg,
-        "outline" -> semantic.interactive-bg,
-        "primary-outline" -> semantic.interactive-bg,
-        "warning" -> semantic.warning-bg-strong,
-        "link" -> "transparent",
-        _ -> semantic.interactive-hover
-      },
-      _ -> match variant {
-        "primary" -> semantic.interactive,
-        "secondary" -> semantic.surface,
-        "ghost" -> "transparent",
-        "destructive" -> semantic.destructive,
-        "destructive-outline" -> semantic.surface,
-        "outline" -> semantic.surface,
-        "primary-outline" -> semantic.surface,
-        "warning" -> semantic.warning-bg,
-        "link" -> "transparent",
-        _ -> semantic.interactive
-      }
-    }
-    border: match variant {
-      "secondary" -> borders.default,
-      "destructive-outline" -> outlineBorder,
-      "outline"   -> borders.interactive,
-      "primary-outline" -> primaryOutlineBorder,
-      "warning"   -> borders.warning,
-      _ -> "none"
-    }
+  // The root is one of two, by `href` (see the prop). A root `match` of one
+  // element an arm still dissolves to `display: contents`, as one element
+  // does, so either is its caller's flex item (ir-to-js.ts).
+  match isLink {
+    true -> {
+      // A link (see `href`): the button's look on Spec's `link()`, so the
+      // browser opens it, and on iOS and Android the system's handler (spec#400).
+      // No disabled, loading, pressed, toggle or disclosure: a link that must not
+      // open leaves its href out and is a button again.
+      link(href) {
+        target: target
+        rel: 'noopener'
+        aria-label: accessibleName
+        data-testid: testIdAttr
+        position: touchPosition
+        layout: horizontal, align: center, justify: justify, gap: spacing.2
+        padding-x: padX
+        padding-y: padY
+        width: btnWidth
+        min-height: tallMinHeight
+        min-width: tallMinWidth
+        overflow: clipOverflow
+        border-radius: radius
+        shadow: restShadow
+        font-weight: token.btn-fontWeight
+        text-transform: token.btn-textTransform
+        letter-spacing: token.btn-letterSpacing
+        transition: transition.interactive-full
+        text-decoration: 'none'
+        color: labelColor
+        cursor: 'pointer'
+        background: restBackground
+        border: rootBorder
 
-    on hover {
-      background: match variant {
-        "primary" -> semantic.interactive-hover,
-        "secondary" -> semantic.surface-hover,
-        "ghost" -> semantic.surface-hover,
-        "destructive" -> semantic.destructive-hover,
-        "destructive-outline" -> semantic.destructive-bg,
-        "outline" -> semantic.interactive-bg,
-        "primary-outline" -> semantic.interactive-bg,
-        "warning" -> semantic.warning-bg-strong,
-        "link" -> "transparent",
-        _ -> semantic.interactive-hover
-      }
-    }
+        on hover {
+          background: hoverBackground
+        }
 
-    on active {
-      transform: "scale(.97)"
-    }
+        on active {
+          transform: "scale(.97)"
+        }
 
-    // Forward the DOM event as the payload. Consumers that need it write
-    // `on click(event): { event.stopPropagation() ... }`; without a payload
-    // their `event` is undefined and the handler throws on first use, killing
-    // every statement after it. Handlers that declare no parameter simply
-    // ignore the extra argument.
-    on click(event): emit("click", event)
+        // The browser follows the href once this has run, as it does for any link.
+        on click(event): emit("click", event)
 
-    // `touch`'s tap box (see the prop): out of the flow, so the row lays out
-    // as before, and only built where a caller turned it on.
-    block {
-      visibility: touch
-      position: absolute
-      top: 50%
-      left: 50%
-      width: 100%
-      height: 100%
-      min-width: touchMinWidth
-      min-height: responsive(44px, md: 0px)
-      transform: "translate(-50%, -50%)"
-      aria-hidden: "true"
-      data-touch-target: "1"
-    }
-
-    // The loading ring, first in the row (see the header). Its box is
-    // display:none while idle; the two icon blocks below step aside for it.
-    block {
-      visibility: loading
-      aria-hidden: "true"
-      layout: horizontal, align: center, justify: center
-      block {
-        width: spinnerPx
-        height: spinnerPx
-        border: spinnerBorder
-        border-top: "2px solid transparent"
-        border-radius: 9999px
-        animation: "spin"
-      }
-    }
-
-    // Icon-only mode
-    block {
-      visibility: isIconOnly && !loading
-      layout: horizontal, align: center, justify: center
-      Icon(name: iconOnly, size: iconSize, color: iconColor, label: label)
-    }
-
-    // Label mode: optional left icon + text + optional right icon
-    block {
-      visibility: !isIconOnly && hasIconLeft && !loading
-      layout: horizontal, align: center, justify: center
-      Icon(name: iconLeft, size: iconSize, color: iconColor)
-    }
-
-    // The label box, in two arms, one per `fontSize` (see the prop): a fixed
-    // size is a literal over the level, '' the level alone. The match wraps
-    // the whole box, so the label's parent is still the box that clips it
-    // (button-truncate.test.ts), and the arm's `display: contents` host keeps
-    // the box a flex item of the button.
-    match labelArm {
-      "fixed" -> {
+        // `touch`'s tap box, as the button's.
         block {
-          visibility: !isIconOnly
-          layout: horizontal, align: center, justify: center
-          overflow: clipOverflow
+          visibility: touch
+          position: absolute
+          top: 50%
+          left: 50%
+          width: 100%
+          height: 100%
+          min-width: touchMinWidth
+          min-height: responsive(44px, md: 0px)
+          transform: "translate(-50%, -50%)"
+          aria-hidden: "true"
+          data-touch-target: "1"
+        }
 
-          text(effectiveLabel) {
-            style: labelStyle
-            font-size: fontSize
-            font-weight: token.btn-fontWeight
-            overflow: clipOverflow
-            text-overflow: labelEllipsis
-            white-space: 'nowrap'
-            color: labelColor
+        block {
+          visibility: isIconOnly
+          layout: horizontal, align: center, justify: center
+          Icon(name: iconOnly, size: iconSize, color: iconColor, label: label)
+        }
+
+        block {
+          visibility: !isIconOnly && hasIconLeft
+          layout: horizontal, align: center, justify: center
+          Icon(name: iconLeft, size: iconSize, color: iconColor)
+        }
+
+        match labelArm {
+          "fixed" -> {
+            block {
+              visibility: !isIconOnly
+              layout: horizontal, align: center, justify: center
+              overflow: clipOverflow
+
+              text(label) {
+                style: labelStyle
+                font-size: fontSize
+                font-weight: token.btn-fontWeight
+                overflow: clipOverflow
+                text-overflow: labelEllipsis
+                white-space: 'nowrap'
+                color: labelColor
+              }
+            }
+          },
+          _ -> {
+            block {
+              visibility: !isIconOnly
+              layout: horizontal, align: center, justify: center
+              overflow: clipOverflow
+
+              text(label) {
+                style: labelStyle
+                font-weight: token.btn-fontWeight
+                overflow: clipOverflow
+                text-overflow: labelEllipsis
+                white-space: 'nowrap'
+                color: labelColor
+              }
+            }
           }
         }
-      },
-      _ -> {
-        block {
-          visibility: !isIconOnly
-          layout: horizontal, align: center, justify: center
-          overflow: clipOverflow
 
-          text(effectiveLabel) {
-            style: labelStyle
-            font-weight: token.btn-fontWeight
-            overflow: clipOverflow
-            text-overflow: labelEllipsis
-            // Button labels must never wrap to a second line — a button squeezed
-            // by a flex sibling should keep its width and let the sibling reflow,
-            // not break "Reload saved" across two lines.
-            white-space: 'nowrap'
-            color: labelColor
-          }
+        block {
+          visibility: !isIconOnly && hasIconRight
+          layout: horizontal, align: center, justify: center
+          Icon(name: iconRight, size: iconSize, color: iconColor)
         }
       }
-    }
+    },
+    _ -> {
+      button {
+        disabled: disabled || loading
+        // Dynamic `aria-label:` compiles to a reactive bindAttr (ai-reference.md
+        // rule 31), so this tracks `loading` flipping the label the same way the
+        // visible text does.
+        aria-label: accessibleName
+        aria-pressed: ariaPressed
+        aria-expanded: ariaExpanded
+        data-testid: testIdAttr
+        position: touchPosition
+        // `justify:` takes an expression (ast-to-ir.ts `buildMappedAlignment`),
+        // which lowers to a bindStyle carrying Spec's word→CSS table inline — so
+        // "start" reaches the element as `flex-start` and "between" as
+        // `space-between`, matching what a literal keyword emits. `align:` stays
+        // the static `center`: the cross axis of a one-line row has nothing to
+        // decide.
+        layout: horizontal, align: center, justify: justify, gap: spacing.2
+        padding-x: padX
+        padding-y: padY
+        width: btnWidth
+        min-height: tallMinHeight
+        min-width: tallMinWidth
+        overflow: clipOverflow
+        border-radius: radius
+        shadow: rootShadow
+        font-weight: token.btn-fontWeight
+        text-transform: token.btn-textTransform
+        letter-spacing: token.btn-letterSpacing
+        transition: transition.interactive-full
+        cursor: match isInactive {
+          true -> "default",
+          _ -> "pointer"
+        }
+        opacity: match loading {
+          true -> 0.7,
+          _ -> match disabled {
+            true -> 0.5,
+            _ -> 1
+          }
+        }
+        background: rootBackground
+        border: rootBorder
 
-    block {
-      visibility: !isIconOnly && hasIconRight
-      layout: horizontal, align: center, justify: center
-      Icon(name: iconRight, size: iconSize, color: iconColor)
+        on hover {
+          background: hoverBackground
+        }
+
+        on active {
+          transform: "scale(.97)"
+        }
+
+        // Forward the DOM event as the payload. Consumers that need it write
+        // `on click(event): { event.stopPropagation() ... }`; without a payload
+        // their `event` is undefined and the handler throws on first use, killing
+        // every statement after it. Handlers that declare no parameter simply
+        // ignore the extra argument.
+        on click(event): emit("click", event)
+
+        // `touch`'s tap box (see the prop): out of the flow, so the row lays out
+        // as before, and only built where a caller turned it on.
+        block {
+          visibility: touch
+          position: absolute
+          top: 50%
+          left: 50%
+          width: 100%
+          height: 100%
+          min-width: touchMinWidth
+          min-height: responsive(44px, md: 0px)
+          transform: "translate(-50%, -50%)"
+          aria-hidden: "true"
+          data-touch-target: "1"
+        }
+
+        // The loading ring, first in the row (see the header). Its box is
+        // display:none while idle; the two icon blocks below step aside for it.
+        block {
+          visibility: loading
+          aria-hidden: "true"
+          layout: horizontal, align: center, justify: center
+          block {
+            width: spinnerPx
+            height: spinnerPx
+            border: spinnerBorder
+            border-top: "2px solid transparent"
+            border-radius: 9999px
+            animation: "spin"
+          }
+        }
+
+        // Icon-only mode
+        block {
+          visibility: isIconOnly && !loading
+          layout: horizontal, align: center, justify: center
+          Icon(name: iconOnly, size: iconSize, color: iconColor, label: label)
+        }
+
+        // Label mode: optional left icon + text + optional right icon
+        block {
+          visibility: !isIconOnly && hasIconLeft && !loading
+          layout: horizontal, align: center, justify: center
+          Icon(name: iconLeft, size: iconSize, color: iconColor)
+        }
+
+        // The label box, in two arms, one per `fontSize` (see the prop): a fixed
+        // size is a literal over the level, '' the level alone. The match wraps
+        // the whole box, so the label's parent is still the box that clips it
+        // (button-truncate.test.ts), and the arm's `display: contents` host keeps
+        // the box a flex item of the button.
+        match labelArm {
+          "fixed" -> {
+            block {
+              visibility: !isIconOnly
+              layout: horizontal, align: center, justify: center
+              overflow: clipOverflow
+
+              text(effectiveLabel) {
+                style: labelStyle
+                font-size: fontSize
+                font-weight: token.btn-fontWeight
+                overflow: clipOverflow
+                text-overflow: labelEllipsis
+                white-space: 'nowrap'
+                color: labelColor
+              }
+            }
+          },
+          _ -> {
+            block {
+              visibility: !isIconOnly
+              layout: horizontal, align: center, justify: center
+              overflow: clipOverflow
+
+              text(effectiveLabel) {
+                style: labelStyle
+                font-weight: token.btn-fontWeight
+                overflow: clipOverflow
+                text-overflow: labelEllipsis
+                // Button labels must never wrap to a second line — a button squeezed
+                // by a flex sibling should keep its width and let the sibling reflow,
+                // not break "Reload saved" across two lines.
+                white-space: 'nowrap'
+                color: labelColor
+              }
+            }
+          }
+        }
+
+        block {
+          visibility: !isIconOnly && hasIconRight
+          layout: horizontal, align: center, justify: center
+          Icon(name: iconRight, size: iconSize, color: iconColor)
+        }
+      }
     }
   }
 }
