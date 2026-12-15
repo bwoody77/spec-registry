@@ -1,8 +1,8 @@
 [package]
 name = "time-picker"
-version = "1.0.0"
+version = "1.1.0"
 category = "components"
-description = "Input control for selecting a time value with hour and minute fields"
+description = "A typed time box: type 530p or 1730 and pick from the readings it lists"
 license = "MIT"
 
 [compatibility]
@@ -11,3 +11,8 @@ spec = ">=0.1.0"
 [source]
 origin = "@spec/components"
 file = "time-picker.spec"
+
+[depends]
+# 0.20.0 is the first TextInput with `touch`, which TimePicker passes through
+# (1.1.0); `suffix` and `trailingIcon` (the gray reading and the caret) are older.
+text-input = "0.20.0"

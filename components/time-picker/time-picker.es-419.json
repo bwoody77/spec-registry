@@ -3,8 +3,16 @@
     "value": "No es una hora. Pruebe 1730 o 17:30.",
     "draft": true
   },
+  "Not a time. Try 215 or 2:15 PM.": {
+    "value": "No es una hora. Pruebe 215 o 2:15 PM.",
+    "draft": true
+  },
   "Not a time. Try 530p or 5:30 PM.": {
     "value": "No es una hora. Pruebe 530p o 5:30 PM.",
+    "draft": true
+  },
+  "Now": {
+    "value": "Ahora",
     "draft": true
   },
   "Suggested times": {
