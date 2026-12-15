@@ -1,0 +1,13 @@
+[package]
+name = "countdown-timer"
+version = "0.1.0"
+category = "components"
+description = "One running timer: what it is for, the time left counting down, Stop, and an alarm once it is up"
+license = "MIT"
+
+[compatibility]
+spec = ">=0.1.0"
+
+[source]
+origin = "@spec/components"
+file = "countdown-timer.spec"

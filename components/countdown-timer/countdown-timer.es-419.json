@@ -1,0 +1,46 @@
+{
+  "+{moreMin} min": {
+    "value": "+{moreMin} min",
+    "draft": true
+  },
+  "+{moreSeconds} sec": {
+    "value": "+{moreSeconds} s",
+    "draft": true
+  },
+  "Stop": {
+    "value": "Detener",
+    "draft": true
+  },
+  "Stop alarm": {
+    "value": "Apagar alarma",
+    "draft": true
+  },
+  "Stop the {title} alarm": {
+    "value": "Apagar la alarma de {title}",
+    "draft": true
+  },
+  "Stop the {title} timer": {
+    "value": "Detener el temporizador de {title}",
+    "draft": true
+  },
+  "Stopped": {
+    "value": "Detenido",
+    "draft": true
+  },
+  "Time’s up": {
+    "value": "Se acabó el tiempo",
+    "draft": true
+  },
+  "Undo": {
+    "value": "Deshacer",
+    "draft": true
+  },
+  "Undo stopping the {title} timer": {
+    "value": "Deshacer la detención del temporizador de {title}",
+    "draft": true
+  },
+  "{moreLabel} more for {title}": {
+    "value": "{moreLabel} más para {title}",
+    "draft": true
+  }
+}
