@@ -23,7 +23,7 @@
 //   touch          opt in: taps land in a box at least 44px tall centered on
 //                  the button, and at least 44px wide too on an icon-only one;
 //                  it draws the same (Vector #7149, spec#538). On the web below
-//                  768px, on Android at every width (spec#541)
+//                  768px, on Android (spec#541) and iOS (spec#547) at every width
 //
 // PRESSED IS A PAINT UNTIL YOU SAY WHAT IT MEANS.
 //   `pressed` darkens the background and insets the shadow. That is all it did:
@@ -216,8 +216,8 @@ component Button(
   // `touch` (Vector #7149): the button takes taps in a box at least 44px
   // tall, centered on it, so an sm button in a phone toolbar is a finger-high
   // target while it draws exactly as before. On the web the box applies below
-  // 768px; on Android it applies at every width, at least 44dp each way
-  // (spec#541). On the web a transparent, aria-hidden child carries it; a tap
+  // 768px; on Android (spec#541) and iOS (spec#547) it applies at every
+  // width, at least 44dp / 44pt each way. On the web a transparent, aria-hidden child carries it; a tap
   // on it is a tap on the button. On a labeled button that child is as wide
   // as the button. On an icon-only one (spec#538) it is at least 44px wide
   // too, since an xs or sm icon button is far narrower than a finger: that box
