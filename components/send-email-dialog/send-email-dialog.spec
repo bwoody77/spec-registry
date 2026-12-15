@@ -106,7 +106,10 @@
 // person gets their own copy) adds "Copy for", and `copyFor` is the id picked,
 // the first person on To to begin with; on 'shared' everyone gets the same email
 // and `copyFor` is still that first person. The web shows the HTML or the plain
-// text; iOS and Android, with no frame for HTML, the plain text.
+// text; iOS and Android, with no frame for HTML, the plain text. Under the
+// email, the files that go with it (spec#548): the Edit tab's file box,
+// read-only, with Open (which emits `open(file)` as on Edit); none with no
+// files or `fields.attachments` 'hidden'.
 //
 // `result` is the sent state, in one of two forms:
 //   { title, sent: [person], notSent: [person+why] } — two lists, "Emailed"
@@ -1229,8 +1232,12 @@ component SendEmailDialog(
                   copyId: copyId,
                   html: answered ? sedStr(preview.html) : '',
                   plain: answered ? sedStr(preview.text) : '',
-                  sendError: sendError
+                  sendError: sendError,
+                  files: files,
+                  showFiles: showFiles,
+                  fileBackground: detailsBg
                 ) {
+                  on open(i): openFile(i)
                   on copy(v): pickCopy(v)
                   on retry: retryPreview()
                 }
@@ -1865,7 +1872,10 @@ component SendEmailResendButton(row: map = null) {
 // The email's files: a chip each with its name, size (not on a phone), Open and Remove, then
 // Attach a file. Locked, the chips have no Remove and there is no Attach.
 // Emits open(i) · remove(i) · attach. `error` is the files' problem, under
-// them, and `data-field` lets a Send check mark and focus them.
+// them, and `data-field` (`field`) lets a Send check mark and focus them.
+// The Preview tab draws them too (spec#548): locked, with no "Attached"
+// label (`label: false`), its own `testId` and no `field`, so Send's check
+// still finds the Edit tab's.
 component SendEmailFiles(
   files: list = [],
   mode: string = 'edit',
@@ -1875,7 +1885,10 @@ component SendEmailFiles(
   disabled: boolean = false,
   // A phone: the chip leaves out the size, so the name has the row (as the
   // approved mockup's phone state draws it).
-  compact: boolean = false
+  compact: boolean = false,
+  label: boolean = true,
+  testId: string = 'send-email-files',
+  field: string = 'send-email-files'
 ) {
   @computed {
     editable: mode == 'edit'
@@ -1883,8 +1896,9 @@ component SendEmailFiles(
   }
   block {
     layout: horizontal, gap: 10px, align: start
-    data-testid: 'send-email-files'
+    data-testid: testId
     block {
+      visibility: label
       width: labelWidth
       // Beside a file's box when there is one, else beside the bare link.
       padding: files.length > 0 ? '7px 0 0 0' : '0'
@@ -1894,7 +1908,7 @@ component SendEmailFiles(
       grow: true
       min-width: 0px
       layout: vertical, gap: 4px
-      data-field: 'send-email-files'
+      data-field: field
       block {
         layout: horizontal, gap: '6px 12px', align: center, wrap
         each files as f, i {
@@ -1949,7 +1963,11 @@ component SendEmailPreview(
   copyId: string = '',
   html: string = '',
   plain: string = '',
-  sendError: text = ''
+  sendError: text = '',
+  // The email's files, read-only, under it (spec#548): Open emits open(i).
+  files: list = [],
+  showFiles: boolean = false,
+  fileBackground: string = ''
 ) {
   @state { part: 'html' }
 
@@ -2041,6 +2059,15 @@ component SendEmailPreview(
             Button(label: 'Try again', variant: 'secondary', size: 'sm') { on click: emit("retry") }
           }
         }
+      }
+    }
+
+    // What goes with it, as the approved mockup's preview draws it: the Edit
+    // tab's file box, locked and unlabelled, with the size on a phone too.
+    block {
+      visibility: showFiles && files.length > 0
+      SendEmailFiles(files: files, mode: 'locked', background: fileBackground, compact: false, label: false, testId: 'send-email-preview-files', field: '') {
+        on open(i): emit("open", i)
       }
     }
 
