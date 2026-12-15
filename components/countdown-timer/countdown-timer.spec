@@ -139,7 +139,7 @@ component CountdownTimer(
           }
         }
         _ -> {
-          Button(label: t('Undo'), variant: 'secondary', iconLeft: 'undo-2', ariaLabel: undoName, touch: true) { on click: emit('undo') }
+          Button(label: t('Undo'), variant: 'secondary', iconLeft: 'rotate-ccw', ariaLabel: undoName, touch: true) { on click: emit('undo') }
         }
       }
     }
@@ -172,7 +172,7 @@ component CountdownTimerWords(title: text = '', detail: text = '', isUp: boolean
       layout: horizontal, gap: 6px, align: center
       block {
         visibility: isUp
-        Icon(name: 'bell-ring', size: icon.sm, color: semantic.warning-text)
+        Icon(name: 'bell', size: icon.sm, color: semantic.warning-text)
       }
       text(title) { style: type.body-sm-strong, color: titleColor }
     }
