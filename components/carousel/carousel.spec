@@ -87,7 +87,7 @@ component Carousel(
           height: 8px
           border-radius: 4px
           background: match currentIndex == index {
-            true -> semantic.accent,
+            true -> semantic.interactive,
             _ -> semantic.border-strong
           }
           cursor: "pointer"
