@@ -144,9 +144,15 @@ component Autocomplete(
   testId: string = "",
   // Forwarded to the wrapped TextInput: below 768px the field is drawn at
   // least 44px tall, a finger-high target on a phone form (Vector #7405).
-  // Off by default, and from 768px up nothing changes.
+  // Below 768px Clear moves inside the field too, as an X in a 44px square
+  // where the caret was (spec#549, see `touchClear`). Off by default, and
+  // from 768px up nothing changes.
   touch: boolean = false
 ) {
+  // `touch`'s threshold, the same 768px TextInput's `touch` turns off at. One
+  // MediaQueryList is shared by every component asking it (breakpoints.ts).
+  @viewport { md: 768px }
+
   @state {
     query: ""
     open: false
@@ -160,6 +166,10 @@ component Autocomplete(
     // pressed Enter on an empty/partial field). Reset on focus / fresh
     // input so a stale highlight can't leak across edits.
     userHighlighted: false
+    // The input has focus. Read by the phone Clear (clearFromField): its
+    // mouse-down keeps the focus where it was, so a focused openOnFocus field
+    // reopens its list after Clear, as a fresh focus would have opened it.
+    hasFocus: false
     // True from a Tab that committed (handleTabAway, either mode) until the
     // blur that Tab causes. That blur would otherwise commit AGAIN, and by
     // then `typing` is false, so `inputValue` is the `value` prop the host
@@ -218,7 +228,25 @@ component Autocomplete(
     // `on click: handleFocus()` — the caret press now really does put the
     // caret in the field, instead of opening a menu the user then had to
     // click again to type into.
-    caretIcon:      openOnFocus && !disabled ? "chevron-down" : ""
+    //
+    // The phone Clear (touchClear, below) takes the caret's place while it
+    // shows, so the caret is declared after it.
+
+    // Who may Clear: something is picked, the field is not being edited, the
+    // caller allows it (`clearable`), and the field is enabled.
+    canClear:       clearable && hasSelection && !disabled
+    // Clear on a phone (spec#549): with `touch` below 768px it is an X inside
+    // the field's right edge, a 44px square that replaces the caret, instead
+    // of the "Clear" pill beside the field. The pill was 31px tall, took taps
+    // over 25px, and cost the picked name about 48px of a 390px screen
+    // (Vector's New Trip cut "Dave Ortiz" to "Dave O"). A square beside the
+    // caret would give the name nothing back, so the X is drawn INSTEAD of the
+    // caret, and the box has no padding after it. Tapping the field still
+    // opens the list: the label around the input takes that click.
+    touchClear:     touch && !md && canClear
+    clearIcon:      touchClear ? "x" : ""
+    pillShown:      canClear && !touchClear
+    caretIcon:      openOnFocus && !disabled && !touchClear ? "chevron-down" : ""
 
     matchLen:       filteredOptions.length
     safeIndex:      matchLen > 0 && highlightIndex < matchLen ? highlightIndex : 0
@@ -250,6 +278,7 @@ component Autocomplete(
   @actions {
     handleFocus() {
       tabCommitted = false
+      hasFocus = true
       if disabled { return }
       if openOnFocus {
         open = true
@@ -300,6 +329,16 @@ component Autocomplete(
       open = false
       highlightIndex = 0
       userHighlighted = false
+    }
+    // The phone X. The button keeps the focus where it was (no blur, so no
+    // commit of the old value), so a focused openOnFocus field opens its full
+    // list again, as tapping into it would have.
+    clearFromField() {
+      clearSelection()
+      if hasFocus && openOnFocus {
+        open = true
+        highlightIndex = 0
+      }
     }
     moveDown() {
       if matchLen > 0 {
@@ -427,6 +466,7 @@ component Autocomplete(
     //
     // Skipped once after a Tab that already committed — see `tabCommitted`.
     handleBlur() {
+      hasFocus = false
       if tabCommitted {
         tabCommitted = false
         return
@@ -456,8 +496,9 @@ component Autocomplete(
 
       block {
         grow: true
-        TextInput(value: inputValue, placeholder: placeholder, error: error, errorMessage: errorMessage, disabled: disabled, ariaLabel: ariaLabel, trailingIcon: caretIcon, touch: touch) {
+        TextInput(value: inputValue, placeholder: placeholder, error: error, errorMessage: errorMessage, disabled: disabled, ariaLabel: ariaLabel, trailingIcon: caretIcon, trailingButton: clearIcon, trailingButtonLabel: "Clear", touch: touch) {
           on change(v): handleInput(v)
+          on trailingClick: clearFromField()
           on focus: handleFocus()
           on blur: handleBlur()
         }
@@ -465,7 +506,8 @@ component Autocomplete(
 
       // Inline "Clear" pill — only visible when something's selected and
       // the field isn't being edited (and the caller allows it, `clearable`).
-      // Tapping it clears the selection.
+      // Tapping it clears the selection. On a phone with `touch` the X inside
+      // the field (touchClear) stands in for it.
       //
       // A `button`, not a `block` (bwoody77/cf#209): as a div it painted as a
       // pill but was not a control, so keyboard users could not rely on
@@ -483,7 +525,7 @@ component Autocomplete(
       // A bare `match` with no preventDefault, so the browser still turns the
       // key into the click below.
       button {
-        visibility: clearable && hasSelection && !disabled
+        visibility: pillShown
         padding-y: spacing.1
         padding-x: spacing.2
         border-radius: radius.sm
