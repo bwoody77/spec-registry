@@ -67,12 +67,20 @@ component SendEmailReceipts(rows: list = [], stacked: boolean = false) {
               data-receipt: r.key
               text(r.address) { color: semantic.text-primary, style: type.body-md, overflow-wrap: 'anywhere' }
             }
+            // One line, as the mockup draws it: the words, then Resend… 12px
+            // after them (a Button's label never shrinks), never under them
+            // (avento-apps#333: a wrapping row put it under a bounce). Words
+            // too long for what the address leaves wrap inside their own box,
+            // Resend… beside their first line.
             block {
-              layout: horizontal, gap: '0px 12px', align: center, wrap
+              layout: horizontal, gap: 12px, align: baseline
               padding: '8px 0'
               border-bottom: i == last ? 'none' : borders.default
               data-receipt: r.key
-              SendEmailReceiptState(state: r.state)
+              block {
+                min-width: 0px
+                SendEmailReceiptState(state: r.state)
+              }
               SendEmailResendButton(row: r) { on resend(v): emit("resend", v) }
             }
           }

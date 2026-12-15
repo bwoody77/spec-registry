@@ -204,6 +204,10 @@ component SendEmailDialog(
   // often, in ms (0 never): the host reads the receipts again and answers
   // with a new `result`.
   refreshMs: number = 5000,
+  // The receipt list's delivery times read on this clock, in minutes east of
+  // UTC (Pacific standard time is -480), so staff in another zone see the
+  // school's time. null reads them on the device's own clock.
+  clockOffsetMin: number = null,
   // The server's limits, checked here first.
   subjectMax: number = 200,
   messageMax: number = 5000,
@@ -290,7 +294,7 @@ component SendEmailDialog(
     // `result` with `messages` is the receipt list; with `sent` and `notSent`,
     // the two lists a host without receipts passes (the header).
     receiptMode: result != null && isList(result.messages)
-    receiptRows: receiptMode ? sedReceiptRows(result.messages) : []
+    receiptRows: receiptMode ? sedReceiptRows(result.messages, clockOffsetMin) : []
     messageIds: receiptMode ? sedMessageIds(result.messages) : []
     phase: result != null && !resending ? 'sent' : (hasContent ? 'compose' : '')
     offeredTo: hasContent && isList(content.to) ? content.to : []

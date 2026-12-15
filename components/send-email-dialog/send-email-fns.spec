@@ -270,8 +270,9 @@ fn sedLineName(line: any) -> string {
 }
 
 // One row per address, every message's in order: the first send's, then each
-// resend's.
-fn sedReceiptRows(messages: any) -> list {
+// resend's. A delivery time reads on `offsetMin` (minutes east of UTC, the
+// school's clock), or on the device's own when it is null (sedClockAt).
+fn sedReceiptRows(messages: any, offsetMin: any) -> list {
   if !isList(messages) { return [] }
   return messages
     |> map(m => isList(m.receipts) ? m.receipts : [])
@@ -280,7 +281,7 @@ fn sedReceiptRows(messages: any) -> list {
          key: sedStr(r.id) != '' ? sedStr(r.id) : sedStr(r.email),
          line: sedLineName(r.line),
          address: sedStr(r.email) != '' ? sedStr(r.email) : sedStr(r.name),
-         state: sedReceiptState(r, null),
+         state: sedReceiptState(r, offsetMin),
          receipt: r
        })
 }
