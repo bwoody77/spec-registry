@@ -17,11 +17,14 @@
 //     says so (emailNotAnAddress), never while the person is still typing. A
 //     comma after text with no @ is part of a name being searched for
 //     ("Delgado, Carlos"), so it adds nothing and faults nothing.
+//   - A space after typed text that is already a full address, so a list of
+//     addresses can be typed or pasted the way one says them. A space after
+//     anything else is part of a search ("carlos delg") and adds nothing.
 //
 // The first suggestion is highlighted as the list opens, so Enter on "delg"
 // takes the row the person can see is marked. Typed text that is already a full
 // address highlights none: Enter adds what was typed, unless the arrows moved
-// to a row. A comma and leaving the field never pick a suggestion.
+// to a row. A comma, a space and leaving the field never pick a suggestion.
 //
 // SUGGESTIONS are the app's: `[{ name, email, userId?, about? }]`, `about`
 // being a word on who they are ("Payer"). The field shows those whose name and
@@ -117,6 +120,12 @@ fn emailChipsMatches(suggestions: any, value: any, typed: any) -> list {
 fn emailChipsHolds(s: any, words: list) -> boolean {
   let hay = toLowerCase(emailChipsStr(s.name) + ' ' + emailChipsStr(s.email))
   return !(words |> some(w => !(hay |> includes(w))))
+}
+
+// Is the typed text a whole address, so a space after it adds it?
+fn emailChipsFull(typed: any) -> boolean {
+  let v = emailTrim(emailChipsStr(typed))
+  return v != '' && !includes(v, ',') && emailFieldError(v) == ''
 }
 
 // Why the typed text cannot go on the list, '' when it can, or when there is
@@ -249,6 +258,14 @@ component EmailChipsField(
         commit()
         return
       }
+      // The space likewise, on iOS and Android. The web's email input drops a
+      // trailing space before this sees it, so there handleKey reads the key.
+      if regexTest(draft, ' $') && emailChipsFull(draft) {
+        draft = emailTrim(draft)
+        emit("pending", draft)
+        commit()
+        return
+      }
       emit("pending", draft)
     }
     commit() {
@@ -309,6 +326,13 @@ component EmailChipsField(
       if event.key == 'Enter' {
         event.preventDefault()
         enter()
+        return
+      }
+      // Like Enter, but what was typed: a space never picks a row.
+      if event.key == ' ' && emailChipsFull(draft) {
+        event.preventDefault()
+        refused = false
+        commit()
         return
       }
       if event.key == 'ArrowDown' && showList {
