@@ -10,6 +10,9 @@
 // The Preview tab draws them too (spec#548): locked, with no "Attached"
 // label (`label: false`), its own `testId` and no `field`, so Send's check
 // still finds the Edit tab's.
+// `wrapName` lets a long name wrap onto a second line instead of being cut
+// short, for a narrow column where the name is what the reader checks (the
+// Scheduled Emails preview, avento-apps#328). Off, a name keeps one line.
 component SendEmailFiles(
   files: list = [],
   mode: string = 'edit',
@@ -21,6 +24,7 @@ component SendEmailFiles(
   // approved mockup's phone state draws it).
   compact: boolean = false,
   label: boolean = true,
+  wrapName: boolean = false,
   testId: string = 'send-email-files',
   field: string = 'send-email-files'
 ) {
@@ -56,8 +60,9 @@ component SendEmailFiles(
             background: chipBg
             data-testid: 'send-email-file'
             Icon(name: 'file-text', size: 16, color: semantic.text-tertiary)
-            // One line: a long name is cut short with an ellipsis, never broken.
-            text(sedStr(f.filename)) { color: semantic.text-primary, style: type.body-md, white-space: 'nowrap', text-overflow: 'ellipsis', overflow: 'hidden' }
+            // One line: a long name is cut short with an ellipsis, never broken;
+            // with wrapName it wraps instead.
+            text(sedStr(f.filename)) { color: semantic.text-primary, style: type.body-md, white-space: wrapName ? 'normal' : 'nowrap', text-overflow: wrapName ? 'clip' : 'ellipsis', overflow: wrapName ? 'visible' : 'hidden' }
             block {
               visibility: !compact
               text(sedFileSize(f.size_bytes)) { color: semantic.text-tertiary, style: type.body-sm, white-space: 'nowrap' }
