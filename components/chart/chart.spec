@@ -101,7 +101,8 @@ component Chart(
       axis: semantic.border,
       label: semantic.text-muted,
       total: semantic.text-secondary,
-      caption: semantic.text-tertiary
+      caption: semantic.text-tertiary,
+      surface: semantic.surface
     }
   }
 

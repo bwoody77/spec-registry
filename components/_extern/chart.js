@@ -6,7 +6,7 @@
 import { createHandle } from './types.js';
 import { DEFAULT_COLORS, sliceColor } from './chart-utils.js';
 /** The colors a chart drew in before the theme reached it, kept for a renderer handed none. */
-const LIGHT_INK = { grid: '#f3f4f6', axis: '#e5e7eb', label: '#6b7280', total: '#374151', caption: '#9ca3af' };
+const LIGHT_INK = { grid: '#f3f4f6', axis: '#e5e7eb', label: '#6b7280', total: '#374151', caption: '#9ca3af', surface: 'white' };
 /** The colors of [ink] that are set: a blank one falls through to the light gray, never to no stroke. */
 function definedInk(ink) {
     const out = {};
@@ -267,7 +267,7 @@ function renderCartesian(svg, props, data, W, H) {
                 // Dots
                 seg.forEach(([x, y, i]) => {
                     const circle = svgEl('circle');
-                    svgAttr(circle, { cx: x, cy: y, r: 3, fill: s.color, stroke: 'white', 'stroke-width': 1.5 });
+                    svgAttr(circle, { cx: x, cy: y, r: 3, fill: s.color, stroke: ink.surface, 'stroke-width': 1.5 });
                     if (props.onPointClick) {
                         circle.style.cursor = 'pointer';
                         circle.addEventListener('click', () => props.onPointClick(i, s.key));
@@ -327,7 +327,7 @@ function renderPie(svg, props, data, W, H, isDonut) {
             pathD = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
         }
         const path = svgEl('path');
-        svgAttr(path, { d: pathD, fill: color, stroke: 'white', 'stroke-width': 2 });
+        svgAttr(path, { d: pathD, fill: color, stroke: ink.surface, 'stroke-width': 2 });
         if (props.onPointClick) {
             path.style.cursor = 'pointer';
             path.addEventListener('click', () => props.onPointClick(i, String(d[labelKey] ?? i)));
