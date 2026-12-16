@@ -543,6 +543,8 @@ component Gantt(
 ) {
   @state {
     closedIds: folded
+    // The pane's width, once it is laid out (on resize); 0 before.
+    paneW: 0
   }
 
   @computed {
@@ -595,9 +597,16 @@ component Gantt(
     dotted:    '1px dashed ' + semantic.text-tertiary
     paneH:     height == '' ? 'auto' : height
 
-    // The pane opens with `openAt`'s day against the rail. `scroll-to` brings a
-    // box wider than the pane to its left edge, so this one runs from there to
-    // the end of the axis. It starts a rail's width early, under the rail.
+    // The pane opens with `openAt`'s day against the rail. The park box starts a
+    // rail's width early, under the rail, and `scroll-to` brings it into view
+    // with the minimum scroll (`nearest`). A box one pane wide lands at the
+    // pane's left edge from either side; a wider one that already hangs past
+    // both edges does not move at all, which is how a later openAt to the
+    // left of the view did nothing. So once the pane is measured the box is
+    // one pane wide, cut at the end of the axis (a box past the end would
+    // widen the scroll, and a short one at the end parks at the end). Before
+    // that, at the first mount, the pane is at its start and a box running
+    // to the end of the axis parks its left edge, as it always has.
     // `scroll-to` fires when its flag turns true or the box mounts, so the box is
     // keyed on `openX`: a new day mounts a new box, which scrolls again; the same
     // day keeps the box and does not move the pane, and none leaves it alone.
@@ -607,8 +616,13 @@ component Gantt(
     openX:     gntDayX(axis, openAt)
     parks:     openAt != null
     parkLeft:  (openX - railW) + 'px'
-    parkWidth: (axisW - openX + railW) + 'px'
-    parkAt:    parks ? [{ key: 'park-' + openX, left: parkLeft, width: parkWidth }] : []
+    parkToEnd: axisW - openX + railW
+    parkWidth: (paneW > 0 ? min(paneW, parkToEnd) : parkToEnd) + 'px'
+    // The row holds its key alone: a keyed row is rebuilt when its item is a
+    // new object, and a rebuilt box scrolls, so a box that carried its left and
+    // width would jump the pane each time the axis, the rail or the pane
+    // changed size.
+    parkAt:    parks ? [{ key: 'park-' + openX }] : []
   }
 
   @actions {
@@ -630,6 +644,7 @@ component Gantt(
     height: paneH
     background: semantic.surface
     overflow: 'auto'
+    on resize(r): { paneW = r.width }
     layout: vertical, gap: 0px
 
     // As wide as everything: a sticky box stops at the end of its parent, so a
@@ -831,8 +846,8 @@ component Gantt(
             block {
               position: 'absolute'
               top: 0px
-              left: p.left
-              width: p.width
+              left: parkLeft
+              width: parkWidth
               height: 1px
               pointer-events: 'none'
               data-gantt-park: 'true'
