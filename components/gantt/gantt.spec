@@ -513,7 +513,8 @@ component Gantt(
   now:         any     = null,
   marker:      any     = null,
   ghost:       any     = null,
-  // The time whose day the pane opens on; null opens at the first day.
+  // The time whose day the pane opens on; null opens at the first day. A later
+  // change to another day scrolls the pane there.
   openAt:      any     = null,
   selected:    string  = "",
   // Ids folded when it opens.
@@ -590,10 +591,16 @@ component Gantt(
     // The pane opens with `openAt`'s day against the rail. `scroll-to` brings a
     // box wider than the pane to its left edge, so this one runs from there to
     // the end of the axis. It starts a rail's width early, under the rail.
+    // `scroll-to` fires when its flag turns true or the box mounts, so the box is
+    // keyed on `openX`: a new day mounts a new box, which scrolls again; the same
+    // day keeps the box and does not move the pane, and none leaves it alone.
+    // iOS lowers every `each` by offset (KEYED_LOOPS in ir-to-swift-ui), so
+    // there the pane parks when it opens and not again.
     openX:     gntDayX(axis, openAt)
     parks:     openX > 0
     parkLeft:  (openX - railW) + 'px'
     parkWidth: (axisW - openX + railW) + 'px'
+    parkAt:    parks ? [{ key: 'park-' + openX, left: parkLeft, width: parkWidth }] : []
   }
 
   @actions {
@@ -801,14 +808,17 @@ component Gantt(
             }
             _ -> {}
           }
-          block {
-            position: 'absolute'
-            top: 0px
-            left: parkLeft
-            width: parkWidth
-            height: 1px
-            pointer-events: 'none'
-            scroll-to: parks
+          each parkAt as p (p.key) {
+            block {
+              position: 'absolute'
+              top: 0px
+              left: p.left
+              width: p.width
+              height: 1px
+              pointer-events: 'none'
+              data-gantt-park: 'true'
+              scroll-to: true
+            }
           }
         }
       }
