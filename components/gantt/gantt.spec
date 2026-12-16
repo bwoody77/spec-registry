@@ -595,9 +595,10 @@ component Gantt(
     // keyed on `openX`: a new day mounts a new box, which scrolls again; the same
     // day keeps the box and does not move the pane, and none leaves it alone.
     // iOS lowers every `each` by offset (KEYED_LOOPS in ir-to-swift-ui), so
-    // there the pane parks when it opens and not again.
+    // there the pane parks when it opens and not again. The first day parks
+    // too (openX 0): a pane scrolled right comes back to it.
     openX:     gntDayX(axis, openAt)
-    parks:     openX > 0
+    parks:     openAt != null
     parkLeft:  (openX - railW) + 'px'
     parkWidth: (axisW - openX + railW) + 'px'
     parkAt:    parks ? [{ key: 'park-' + openX, left: parkLeft, width: parkWidth }] : []
