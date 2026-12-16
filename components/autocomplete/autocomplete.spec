@@ -494,9 +494,16 @@ component Autocomplete(
         _ -> {}
       }
 
+      // `autocomplete: "no-autofill"` keeps the browser's own saved-entry list
+      // from opening over ours (Vector I-9986: Chrome drew saved names and
+      // companies on top of New Trip's "Who is flying" list). The field has
+      // no name or id, so Chrome's per-field history never applies; what it
+      // shows is address autofill, which ignores "off" on a field it reads as
+      // a name or company. A token Chrome does not recognize turns that popup
+      // off, which is why this is not "off".
       block {
         grow: true
-        TextInput(value: inputValue, placeholder: placeholder, error: error, errorMessage: errorMessage, disabled: disabled, ariaLabel: ariaLabel, trailingIcon: caretIcon, trailingButton: clearIcon, trailingButtonLabel: "Clear", touch: touch) {
+        TextInput(value: inputValue, placeholder: placeholder, error: error, errorMessage: errorMessage, disabled: disabled, ariaLabel: ariaLabel, trailingIcon: caretIcon, trailingButton: clearIcon, trailingButtonLabel: "Clear", touch: touch, autocomplete: "no-autofill") {
           on change(v): handleInput(v)
           on trailingClick: clearFromField()
           on focus: handleFocus()
