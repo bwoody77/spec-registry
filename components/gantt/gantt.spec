@@ -40,7 +40,8 @@
 // `links`  [{ from, to }] by bar id: an arrow from one's end to the next's start
 // `columns` the rail's columns after the title: [{ key, label, width, align,
 //          mono, tagKey }]; a row holds each text under `key`. Not in `compact`.
-// `marker` { at, label }: a dotted line, such as a promised date
+// `marker` { at, label }: a dotted line, such as a promised date; its label
+//          gets a strip of its own under the day names
 // `ghost`  { rowId, start, end }: a dashed outline, such as where a refused drop was
 //
 // DRAG needs `movable` (and `resizable` for the right edge). A bar moves by whole
@@ -555,7 +556,19 @@ component Gantt(
     axis:  gntAxis(days, dayW, closedWidth)
     axisW: gntAxisWidth(axis)
     bands: gntBands(days, axis)
-    headH: dayH + (length(bands) > 0 ? 22 : 0)
+
+    // A marker's label sits in a strip of its own under the day names, so it
+    // covers no day's text: the day cells grow by the strip and the label sits
+    // at their foot. No label, no strip: the head keeps its height.
+    markX:   marker == null ? -1 : gntLineX(axis, marker.at)
+    showMark: markX >= 0
+    markLeft: markX + 'px'
+    markLabelLeft: (markX - 120) + 'px'
+    markLabel: marker == null ? '' : '' + (marker.label ?? '')
+    showMarkLabel: showMark && markLabel != ''
+    stripH:  showMarkLabel ? 16 : 0
+
+    headH: dayH + (length(bands) > 0 ? 22 : 0) + stripH
     vis:   gntRows(rows, closedIds, rowH, groupH)
     bodyH: gntHeight(vis)
     bars:  gntGrips(gntBars(vis, axis, barH, selected), axisW, bodyH)
@@ -569,16 +582,10 @@ component Gantt(
     showNow: nowX >= 0
     nowLeft: (nowX - 1) + 'px'
     nowDot:  (nowX - 3) + 'px'
-    markX:   marker == null ? -1 : gntLineX(axis, marker.at)
-    showMark: markX >= 0
-    markLeft: markX + 'px'
-    markLabelLeft: (markX - 120) + 'px'
-    markLabel: marker == null ? '' : '' + (marker.label ?? '')
-    showMarkLabel: showMark && markLabel != ''
 
     railCss:   railW + 'px'
     headCss:   headH + 'px'
-    dayCss:    dayH + 'px'
+    dayCss:    (dayH + stripH) + 'px'
     axisCss:   axisW + 'px'
     bodyCss:   bodyH + 'px'
     canvasCss: (headH + bodyH) + 'px'
@@ -714,11 +721,22 @@ component Gantt(
             true -> {
               block {
                 position: 'absolute'
+                left: markLeft
+                bottom: 0px
+                width: 1px
+                height: 16px
+                border-left: dotted
+                pointer-events: 'none'
+              }
+              block {
+                position: 'absolute'
                 left: markLabelLeft
                 width: 116px
                 bottom: 0px
-                layout: horizontal, justify: end
+                height: 16px
+                layout: horizontal, justify: end, align: center
                 pointer-events: 'none'
+                data-gantt-marker-label: 'true'
                 text(markLabel) { style: type.label-xs, color: semantic.text-muted, white-space: 'nowrap' }
               }
             }
