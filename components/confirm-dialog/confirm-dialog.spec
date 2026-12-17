@@ -91,7 +91,7 @@ component ConfirmDialog(open: boolean = false, title: text = "Confirm", message:
 
         // Title
         text(title) {
-          style: type.heading-sm
+          style: type.heading-xs
           color: semantic.text-primary
         }
 
