@@ -158,6 +158,17 @@ export function parseVideoClipMessage(provider, origin, data) {
         return origin === TIKTOK_ORIGIN ? parseTikTokMessage(data) : [];
     return [];
 }
+/**
+ * After Replay, until the player says it is back before `end`: is `e` still the
+ * old run's? Its `ended`, or a time at or within half a second of `end`, is; a
+ * slow player (the Android emulator) reported 49.46 of a 30 to 45 clip after
+ * loadVideoById went out, which read as the new run's end (menu#33).
+ */
+export function staleAfterReplay(end, e) {
+    if (e.kind === 'ended')
+        return true;
+    return e.kind === 'time' && end > 0 && e.seconds >= end - 0.5;
+}
 const wires = new Map();
 let sweepTimer = null;
 function later(fn) {
@@ -230,6 +241,7 @@ function fail(w, reason) {
 function replay(w) {
     const start = seconds(w.opts.start);
     w.ended = false;
+    w.replaying = true;
     if (w.opts.provider === 'youtube') {
         // loadVideoById takes the new end too: the frame's URL holds the old one.
         const end = seconds(w.opts.end);
@@ -267,6 +279,12 @@ function handle(w, e) {
         }
         if (e.kind === 'ready')
             return;
+    }
+    if (w.replaying) {
+        if (staleAfterReplay(seconds(w.opts.end), e))
+            return;
+        if (e.kind === 'time')
+            w.replaying = false;
     }
     if (e.kind === 'ended') {
         if (!w.ended) {
@@ -330,6 +348,7 @@ function build(w, host) {
     w.ready = false;
     w.answered = false;
     w.ended = false;
+    w.replaying = false;
     w.lastTime = -1;
     w.sentAt = 0;
     if (w.opts.provider === 'youtube') {
@@ -423,7 +442,7 @@ export function wireVideoClip(id, opts, onClip) {
     }
     const w = {
         id, opts: o, onClip, frame: null, ready: false, answered: false,
-        ended: false, lastTime: -1, sentAt: 0, timers: [], attach: null,
+        ended: false, replaying: false, lastTime: -1, sentAt: 0, timers: [], attach: null,
     };
     wires.set(id, w);
     listen();
