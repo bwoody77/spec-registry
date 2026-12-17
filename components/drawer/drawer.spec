@@ -192,7 +192,7 @@ component Drawer(open: boolean = false, title: text = "", width: string = "280px
 
         text(title) {
           visibility: title != ""
-          style: type.heading-sm
+          style: type.heading-xs
           color: semantic.text-primary
         }
 
@@ -218,7 +218,7 @@ component Drawer(open: boolean = false, title: text = "", width: string = "280px
           }
 
           text("\u00D7") {
-            style: type.heading-sm
+            style: type.heading-xs
             color: semantic.text-tertiary
           }
         }
