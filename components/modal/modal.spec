@@ -200,7 +200,7 @@ component Modal(
 
             text(title) {
               visibility: title != ""
-              style: type.heading-sm
+              style: type.heading-xs
               color: semantic.text-primary
             }
 
@@ -221,7 +221,7 @@ component Modal(
               }
 
               text("×") {
-                style: type.heading-sm
+                style: type.heading-xs
                 color: semantic.text-tertiary
               }
             }
