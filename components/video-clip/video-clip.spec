@@ -7,6 +7,8 @@
 // (YouTube) or 9:16 (TikTok: give it a narrower host), on black with rounded
 // corners, and says "Loading the video…" until the player is ready.
 // video-clip.ts does the DOM part, talking to the player by postMessage.
+// On iOS and Android a mount is the runtime's SpecVideoClip instead: a web
+// view running video-clip.ts itself, with the same props and events.
 //
 // Events: ready; time(seconds), a few times a second while it plays and after
 // each seek; ended, at `end` or the video's end; failed(reason), with reason
@@ -15,8 +17,9 @@
 // anything else). After `failed` it draws nothing: show your own message and a
 // link to the video.
 //
-// WEB ONLY. iOS and Android have no such player and draw nothing here, so ask
-// `canPlayVideoClip()` first and show a link when it says no:
+// It plays on the web, iOS and Android. `canPlayVideoClip()` answers yes on
+// each; a screen that asks it first and shows a link when it says no keeps
+// working:
 //   @extern { canPlayVideoClip } from "@spec/components/video-clip.js"
 component VideoClip(
   // 'youtube' or 'tiktok'.

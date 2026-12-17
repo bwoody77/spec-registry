@@ -24,9 +24,11 @@
  * and 'failed' (reason). The URL building and message parsing are pure and
  * exported for the tests.
  *
- * iOS and Android have no such frame: there both functions are the runtime's
- * (SWIFT_RUNTIME_EXTERNS, COMPOSE_RUNTIME_EXTERNS), and `canPlayVideoClip`
- * says no.
+ * iOS and Android run this same file (bwoody77/menu#33): a mount of VideoClip
+ * there is the runtime's SpecVideoClip, a web view whose page is this script,
+ * transpiled, with a bridge that hands `onClip` to the app
+ * (scripts/video-clip-page.mjs writes it into the native runtimes; run it after
+ * changing this file). `canPlayVideoClip` says yes there too.
  */
 export const YOUTUBE_ORIGIN = 'https://www.youtube-nocookie.com';
 export const TIKTOK_ORIGIN = 'https://www.tiktok.com';
@@ -40,7 +42,7 @@ const TIME_EVERY_MS = 200;
 /** How often a wire looks whether its frame is still in the page. */
 const SWEEP_EVERY_MS = 1000;
 const ATTACH_ATTEMPTS = 125; // ~2s at 16ms
-/** Can this platform play a clip? Yes on the web; the native runtimes answer no. */
+/** Can this platform play a clip? Yes: on the web, and in the native runtimes (specCanPlayVideoClip). */
 export function canPlayVideoClip() {
     return true;
 }
@@ -115,7 +117,10 @@ export function parseYouTubeMessage(data) {
         case 'onStateChange': return Number(m.info) === 0 ? [{ kind: 'ended' }] : [];
         case 'infoDelivery': {
             const info = asObject(m.info);
-            if (!info)
+            // While loadVideoById loads (Replay), the player reports playerState 0
+            // at time 0 with duration 0: loading, not ended. The iPhone took two of
+            // them as two more `ended` after each Replay (menu#33).
+            if (!info || info.duration === 0)
                 return [];
             const out = [];
             if (typeof info.currentTime === 'number' && Number.isFinite(info.currentTime)) {

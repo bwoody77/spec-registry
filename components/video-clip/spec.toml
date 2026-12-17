@@ -1,6 +1,6 @@
 [package]
 name = "video-clip"
-version = "0.1.2"
+version = "0.2.0"
 category = "components"
 description = "One part of a YouTube or TikTok video, played in the site's own embedded player"
 license = "MIT"
