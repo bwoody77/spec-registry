@@ -2711,13 +2711,6 @@ component DataGrid(
             // so that combination is supported and must work.
             height: windowed ? rowHeightPx : 'auto'
             max-height: windowed ? rowHeightPx : 'none'
-            // A group row is a 28px band (UI standard item 2): its cells drop
-            // their vertical padding (`groupPad`) and center in this height. A
-            // minimum, not a height, so a structural header whose caller cell
-            // content is taller grows rather than spilling into the next row.
-            // 27px: the row is content-box, so its 1px `border-top` rule makes
-            // the band 28px on screen (measured in Chrome).
-            min-height: gridRowKind(row) == "group" ? '27px' : 'auto'
             border-top: gridRowKind(row) == "total" ? borders.strong : borders.subtle
             background: gridRowBg(gridRowKind(row), false, gridRowChecked(selectAllMatching, excludedKeys, selectedSet, row[rowKeyField]), striped, gridAbsIdx(windowed, winStart, rowIdx) % 2 == 1, rowPaints, "transparent", gridRowBgOf(row))
             shadow: gridRowRail(row)
@@ -2824,6 +2817,16 @@ component DataGrid(
                 layout: horizontal
                 block {
                 padding: gridRowKind(row) == "group" ? groupPad : pad
+                // A group row is a 28px band (UI standard item 2): 27px here
+                // plus the row's 1px `border-top` rule. On this box and not on
+                // the row, because this box has no vertical padding or border
+                // in a group row, so its height is the same whichever
+                // box-sizing the app sets (Vector's index.html sets border-box
+                // everywhere, a bare page leaves content-box: on the row, the
+                // band was 27px in one and 29px in the other). A minimum, so a
+                // structural header whose caller content is taller grows rather
+                // than spilling into the next row.
+                min-height: gridRowKind(row) == "group" ? '27px' : 'auto'
                 grow: true
                 // The keyboard focus tint — the fourth state that never
                 // reached the left-most column, after group rows, stripe and
@@ -3036,6 +3039,16 @@ component DataGrid(
                 layout: horizontal
                 block {
                 padding: gridRowKind(row) == "group" ? groupPad : pad
+                // A group row is a 28px band (UI standard item 2): 27px here
+                // plus the row's 1px `border-top` rule. On this box and not on
+                // the row, because this box has no vertical padding or border
+                // in a group row, so its height is the same whichever
+                // box-sizing the app sets (Vector's index.html sets border-box
+                // everywhere, a bare page leaves content-box: on the row, the
+                // band was 27px in one and 29px in the other). A minimum, so a
+                // structural header whose caller content is taller grows rather
+                // than spilling into the next row.
+                min-height: gridRowKind(row) == "group" ? '27px' : 'auto'
                 grow: true
                 // Per-column horizontal alignment. This is a ROW flex, so the
                 // horizontal axis is `justify`. It goes HERE and not on the
