@@ -712,6 +712,17 @@ fn gridDerivedIsOpen(collapsed: list, key: string) -> boolean {
   return !(collapsed |> some(k => (k + '') == key))
 }
 
+// Is this group row open, in whichever model is active? A fn, not an action:
+// the caret's glyph and `aria-expanded` bind to it, and a binding tracks the
+// state it is handed. An action reading `openGroups` inside itself was not
+// tracked, so a structural group's caret kept showing ▾ (and would have kept
+// saying expanded) after its members collapsed (I-10115). The derived model
+// only escaped it because its header rows are rebuilt on every toggle.
+fn gridGroupRowOpen(grouped: boolean, collapsed: list, open: list, row: map) -> boolean {
+  if grouped { return gridDerivedIsOpen(collapsed, row._group) }
+  return gridGroupIsOpen(open, row._key)
+}
+
 fn gridVisibleDerivedRows(rows: list, collapsed: list) -> list {
   return rows |> filter(r => r._kind != null || r._group == null || gridDerivedIsOpen(collapsed, r._group))
 }
@@ -759,7 +770,8 @@ fn gridRowOpacity(row: map) -> number {
 // paint now uses the same one, so a ticked row and a tinted row are the same
 // row in both modes.
 fn gridRowBg(kind: string, hovered: boolean, chosen: boolean, isStriped: boolean, odd: boolean, paints: map, base: string, rowBg: string) -> string {
-  if kind != "row" { return paints.group }
+  if kind == "group" { return paints.group }
+  if kind != "row" { return paints.total }
   if hovered { return paints.hover }
   if chosen { return paints.raised }
   // The row's OWN background (`_bg`), a sibling of the `_accent` rail and the
@@ -910,8 +922,11 @@ component DataGrid(
   // grey below the last row, and a transparent ordinary row showed the same
   // grey behind its text. A grid is a surface; it paints one.
   background: string = "",
-  // Backing for group / total rows. Empty = the platform's raised surface;
-  // `semantic.surface-sunken` is not a platform token, so it cannot be assumed.
+  // Backing for group / total rows. Empty = a group row draws the light gray
+  // band `token.grid-groupBg` (#f8fafc, Vector's light surface-sunken; a dark
+  // theme sets its own) and a total row the platform's raised surface.
+  // `semantic.surface-sunken` is not a platform token, so it cannot be assumed:
+  // the band is a component token for that reason (I-10115, UI standard item 2).
   groupBackground: string = "",
   // The heading row's backing, for a theme whose tables have a tinted heading.
   // Empty = the raised surface. The heading's words take the color around the grid.
@@ -1484,11 +1499,17 @@ component DataGrid(
     pinBg: pinBackground != "" ? pinBackground : semantic.surface
     gridBg: background != "" ? background : semantic.surface
     groupBg: groupBackground != "" ? groupBackground : semantic.surface-raised
+    // A group row's band: sunken gray, so the groups separate from the white
+    // member rows. Totals and the selection bars keep `groupBg`.
+    groupRowBg: groupBackground != "" ? groupBackground : token.grid-groupBg
     headerBg: headerBackground != "" ? headerBackground : semantic.surface-raised
     stripeBg: stripeBackground != "" ? stripeBackground : semantic.surface
     pad: cellPadding != "" ? cellPadding : spacing.2
     // `pad`'s horizontal component, for the placeholder rows — see gridPadX.
     padX: gridPadX(pad)
+    // A group row's cells: no vertical padding, so the row is the 28px band
+    // (`min-height` on the row) with its content centered in it.
+    groupPad: '0px ' + padX
     headerPad: headerPadding != "" ? headerPadding : pad
     // The group bracket, as a ready border string: a `borders.*` token cannot
     // be picked by a ternary in a style position on every target, but a plain
@@ -1499,7 +1520,7 @@ component DataGrid(
     // sites. Resolved here rather than inside the fn because `semantic.*` is a
     // token, and a token belongs where the other three backgrounds above are
     // already resolved.
-    rowPaints: { group: groupBg, hover: hoverBackground, raised: semantic.surface-raised, stripe: stripeBg }
+    rowPaints: { group: groupRowBg, total: groupBg, hover: hoverBackground, raised: semantic.surface-raised, stripe: stripeBg }
     // The grid's own control buttons (group + expand carets), sized once.
     ctrlPx: controlSize + 'px'
     ctrlFont: ((controlSize * 6) / 10) + 'px'
@@ -1687,10 +1708,6 @@ component DataGrid(
       } else {
         toggleGroup(row._key)
       }
-    }
-    groupRowIsOpen(row) {
-      if isGrouped { return gridDerivedIsOpen(collapsedGroups, row._group) }
-      return gridGroupIsOpen(openGroups, row._key)
     }
     loadMore() {
       emit("loadMore")
@@ -2694,6 +2711,13 @@ component DataGrid(
             // so that combination is supported and must work.
             height: windowed ? rowHeightPx : 'auto'
             max-height: windowed ? rowHeightPx : 'none'
+            // A group row is a 28px band (UI standard item 2): its cells drop
+            // their vertical padding (`groupPad`) and center in this height. A
+            // minimum, not a height, so a structural header whose caller cell
+            // content is taller grows rather than spilling into the next row.
+            // 27px: the row is content-box, so its 1px `border-top` rule makes
+            // the band 28px on screen (measured in Chrome).
+            min-height: gridRowKind(row) == "group" ? '27px' : 'auto'
             border-top: gridRowKind(row) == "total" ? borders.strong : borders.subtle
             background: gridRowBg(gridRowKind(row), false, gridRowChecked(selectAllMatching, excludedKeys, selectedSet, row[rowKeyField]), striped, gridAbsIdx(windowed, winStart, rowIdx) % 2 == 1, rowPaints, "transparent", gridRowBgOf(row))
             shadow: gridRowRail(row)
@@ -2750,7 +2774,7 @@ component DataGrid(
                   width: 40px
                   layout: horizontal
                   block {
-                    padding: pad
+                    padding: gridRowKind(row) == "group" ? groupPad : pad
                     grow: true
                     layout: horizontal, align: center, justify: center
                     on click(event): swallowRowClick(event)
@@ -2799,7 +2823,7 @@ component DataGrid(
                 shadow: gridRowRail(row)
                 layout: horizontal
                 block {
-                padding: pad
+                padding: gridRowKind(row) == "group" ? groupPad : pad
                 grow: true
                 // The keyboard focus tint — the fourth state that never
                 // reached the left-most column, after group rows, stripe and
@@ -2836,16 +2860,21 @@ component DataGrid(
                   true -> {
                     button {
                       visibility: gridRowKind(row) == "group"
+                      // A plain caret, no box (UI standard item 2): the band
+                      // already marks the row. Still a real button, so Tab
+                      // reaches it and Enter or Space toggles the group.
                       background: 'transparent'
-                      border: borders.default
+                      border: 'none'
                       border-radius: radius.sm
+                      padding: 0px
                       width: ctrlPx
                       height: ctrlPx
                       cursor: 'pointer'
                       layout: horizontal, justify: center, align: center
                       aria-label: row._toggleLabel != null ? row._toggleLabel : "Toggle group"
+                      aria-expanded: gridGroupRowOpen(isGrouped, collapsedGroups, openGroups, row) ? "true" : "false"
                       on click: toggleGroupRow(row)
-                      text(groupRowIsOpen(row) ? "\u25be" : "\u25b8") {
+                      text(gridGroupRowOpen(isGrouped, collapsedGroups, openGroups, row) ? "\u25be" : "\u25b8") {
                         style: type.label-xs
                         font-size: ctrlFont
                         color: semantic.text-secondary
@@ -2875,8 +2904,8 @@ component DataGrid(
                       layout: horizontal, gap: spacing.1, align: center
                       white-space: 'nowrap'
                       text(row._groupLabel != null ? row._groupLabel : "") {
-                        style: type.label-sm-strong
-                        color: semantic.text-secondary
+                        style: type.body-sm-strong
+                        color: semantic.text-primary
                       }
                       // Guarded: a row with no count must render nothing, not the
                       // string "undefined", which would sit in the DOM's
@@ -3006,7 +3035,7 @@ component DataGrid(
                 data-grid-col: col._col.key
                 layout: horizontal
                 block {
-                padding: pad
+                padding: gridRowKind(row) == "group" ? groupPad : pad
                 grow: true
                 // Per-column horizontal alignment. This is a ROW flex, so the
                 // horizontal axis is `justify`. It goes HERE and not on the
@@ -3021,16 +3050,21 @@ component DataGrid(
                   true -> {
                     button {
                       visibility: gridRowKind(row) == "group" && colIdx == 0 && !pinFirst
+                      // A plain caret, no box (UI standard item 2): the band
+                      // already marks the row. Still a real button, so Tab
+                      // reaches it and Enter or Space toggles the group.
                       background: 'transparent'
-                      border: borders.default
+                      border: 'none'
                       border-radius: radius.sm
+                      padding: 0px
                       width: ctrlPx
                       height: ctrlPx
                       cursor: 'pointer'
                       layout: horizontal, justify: center, align: center
                       aria-label: row._toggleLabel != null ? row._toggleLabel : "Toggle group"
+                      aria-expanded: gridGroupRowOpen(isGrouped, collapsedGroups, openGroups, row) ? "true" : "false"
                       on click: toggleGroupRow(row)
-                      text(groupRowIsOpen(row) ? "\u25be" : "\u25b8") {
+                      text(gridGroupRowOpen(isGrouped, collapsedGroups, openGroups, row) ? "\u25be" : "\u25b8") {
                         style: type.label-xs
                         font-size: ctrlFont
                         color: semantic.text-secondary
@@ -3050,8 +3084,8 @@ component DataGrid(
                       layout: horizontal, gap: spacing.1, align: center
                       white-space: 'nowrap'
                       text(row._groupLabel != null ? row._groupLabel : "") {
-                        style: type.label-sm-strong
-                        color: semantic.text-secondary
+                        style: type.body-sm-strong
+                        color: semantic.text-primary
                       }
                       // Guarded: a row with no count must render nothing, not the
                       // string "undefined". In a column the gate hides, an
