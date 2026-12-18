@@ -893,7 +893,15 @@ component TabsItem(tab: object, active: boolean = false, variant: string = "pill
                    fillColumn: boolean = true, divider: boolean = false,
                    labelScale: string = "", labelNoWrap: boolean = false,
                    grouped: boolean = false) {
+  // Below 768px an underline tab is a 44px touch target (Vector I-10127), the
+  // floor Button's `touch` gives (spec#538). The strip is drawn as before at
+  // 768px and up; a phone's tab row is 44px tall, its type unchanged. Pill and
+  // segmented strips are left alone: a segmented strip sits in a toolbar row
+  // beside 32px controls.
+  @viewport { md: 768px }
+
   @computed {
+    touchMinHeight: variant == 'underline' && !md ? '44px' : ''
     // The ONLY thing size changes. The radius, the borders and the count badge
     // are untouched, so a small strip is the same control drawn tighter rather
     // than a second design.
@@ -1049,6 +1057,7 @@ component TabsItem(tab: object, active: boolean = false, variant: string = "pill
     border-bottom: itemBorderBot
     border-right: itemBorderRight
     shadow: itemShadow
+    min-height: touchMinHeight
     on click: emit("change", tab.id)
     on hover {
       background: hoverBg
@@ -1108,8 +1117,11 @@ component TabsItem(tab: object, active: boolean = false, variant: string = "pill
 // accessible name ("More tabs"); the visible word is `label`.
 component TabsMoreButton(label: text = "More", name: text = "", open: boolean = false,
                          variant: string = "pill", size: string = "md", labelScale: string = "") {
+  @viewport { md: 768px }
+
   @computed {
     // TabsItem's own formulas, so the two stay the same height.
+    touchMinHeight: variant == 'underline' && !md ? '44px' : ''
     padY:       variant == 'segmented' ? (size == 'sm' ? 1px : 6px) : (size == 'sm' ? (variant == 'pill' ? 4px : 5px) : (variant == 'pill' ? 9px : 10px))
     padX:       variant == 'segmented' ? 12px : (size == 'sm' ? (variant == 'pill' ? 10px : 12px) : (variant == 'pill' ? 12px : 16px))
     itemRadius: variant == 'pill' ? 8px : (variant == 'segmented' ? 7px : 0px)
@@ -1137,6 +1149,7 @@ component TabsMoreButton(label: text = "More", name: text = "", open: boolean = 
     background: bg
     border: '1px solid transparent'
     border-bottom: itemBorderBot
+    min-height: touchMinHeight
     on click: emit("toggle")
     on hover {
       background: semantic.surface-hover
