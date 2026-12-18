@@ -20,9 +20,20 @@
 // ACCESSIBILITY, which is the part Vector's version deferred. Its own comment
 // said "active state is visual only (no aria-pressed yet; add when we have a
 // use case that needs it)" — so a screen-reader user heard four buttons and
-// could not tell which was in effect. Here the track is a `role="group"` with
-// an accessible name and each item carries `aria-pressed`, so the state is
-// announced rather than merely coloured.
+// could not tell which was in effect. The track is a `role="radiogroup"` with
+// an accessible name and each segment a `role="radio"` carrying `aria-checked`:
+// exactly one option is in effect, which is a radio group, not N toggles.
+// aria-pressed (the first version's choice) announced "toggle button,
+// pressed" on each, a statement about N independent switches (Vector
+// I-10117, docs/claude/toggle-or-radio.md there).
+//
+// KEYBOARD, the radio group's half of the contract (ARIA practices, radio
+// group): the group is ONE tab stop, the checked segment (the first when none
+// is), and the arrow keys move the choice, Right/Down forward and Left/Up
+// back, wrapping at the ends; Home and End jump to the first and the last.
+// Moving selects (automatic activation): a segment switches a view or fills a
+// field, which is cheap, unlike Tabs, whose panels each fetch. Focus follows
+// the choice. A disabled control is out of the tab order, as its buttons are.
 //
 // VARIANT: 'raised' (the default) lifts the chosen segment as a surface tab on a
 // tinted track. 'solid' fills it with the accent on a surface track, edge to
@@ -39,6 +50,20 @@
 // shorthand inside a hover block clobbers the longhand beneath it, which is the
 // white-on-white bug chip.spec documents.
 
+// Index of the option carrying `v`, or -1 when none does.
+fn _segIndexOf(options: array, v: string) -> number {
+  for opt, i in options {
+    if opt.value == v { return i }
+  }
+  return -1
+}
+
+// Wrap around both ends, as the radio group pattern specifies.
+fn _segWrap(index: number, delta: number, len: number) -> number {
+  if len <= 0 { return 0 }
+  return ((index + delta) % len + len) % len
+}
+
 component SegmentedControl(
   options: array = [],
   value: string = "",
@@ -49,7 +74,15 @@ component SegmentedControl(
   // A 44px-tall tap box per segment below 768px (see the header).
   touch: boolean = false
 ) {
+  @state {
+    // The segment the arrows last moved to. Empty until the keyboard moves
+    // into the group, so `focus:` never takes focus on mount (Tabs' contract).
+    focusedValue: ''
+  }
+
   @computed {
+    // The one tab stop: the checked segment, else the first.
+    stopValue: _segIndexOf(options, value) >= 0 ? value : (options.length > 0 ? options[0].value : '')
     solid: variant == "solid"
     trackPad: solid ? 0px : 4px
     // A rounded block clips by default, which would cut a solid segment's focus
@@ -63,9 +96,54 @@ component SegmentedControl(
     padX: size == "sm" ? 10px : 14px
   }
 
+  @actions {
+    // Reads the raw `focusedValue`, so two presses before the caller has
+    // passed the new `value` back still move two segments, not one.
+    moveChoice(delta) {
+      let n = options.length
+      if n > 0 && !disabled {
+        let from = _segIndexOf(options, focusedValue != '' ? focusedValue : value)
+        let at = from < 0 ? (delta > 0 ? 0 : n - 1) : _segWrap(from, delta, n)
+        pickSeg(options[at].value)
+      }
+    }
+    edgeChoice(last) {
+      let n = options.length
+      if n > 0 && !disabled {
+        pickSeg(last ? options[n - 1].value : options[0].value)
+      }
+    }
+    pickSeg(v) {
+      focusedValue = v
+      emit("change", v)
+    }
+    // The keys it handles are prevented, so the page does not scroll under
+    // them, and a host's own radiogroup keyboard backstop (Vector's
+    // radiogroup-keyboard.js, which skips a handled event) stands aside.
+    // Every other key, Tab and Space included, is the browser's.
+    onTrackKey(event) {
+      let k = event.key
+      if k == 'ArrowRight' || k == 'ArrowDown' {
+        event.preventDefault()
+        moveChoice(1)
+      }
+      if k == 'ArrowLeft' || k == 'ArrowUp' {
+        event.preventDefault()
+        moveChoice(-1)
+      }
+      if k == 'Home' || k == 'End' {
+        event.preventDefault()
+        edgeChoice(k == 'End')
+      }
+    }
+  }
+
   block {
-    role: "group"
+    role: "radiogroup"
     aria-label: ariaLabel
+    // Bound on the track, not each segment: the event bubbles from whichever
+    // segment has focus.
+    on key-down(event): onTrackKey(event)
     padding: trackPad
     border-radius: 8px
     background: trackBg
@@ -77,6 +155,8 @@ component SegmentedControl(
       SegmentedControlItem(
         label: opt.label,
         active: opt.value == value,
+        tabStop: opt.value == stopValue,
+        focused: opt.value == focusedValue,
         disabled: disabled,
         solid: solid,
         size: size,
@@ -84,7 +164,7 @@ component SegmentedControl(
         padX: padX,
         touch: touch
       ) {
-        on click: emit("change", opt.value)
+        on click: pickSeg(opt.value)
       }
     }
   }
@@ -95,6 +175,10 @@ component SegmentedControl(
 component SegmentedControlItem(
   label: text,
   active: boolean = false,
+  // The group's one tab stop (roving tabindex) and the segment the arrows
+  // moved focus to.
+  tabStop: boolean = true,
+  focused: boolean = false,
   disabled: boolean = false,
   solid: boolean = false,
   size: string = "md",
@@ -123,6 +207,7 @@ component SegmentedControlItem(
     // No box on a disabled segment: a browser can dispatch a click from a
     // disabled button's child, and the box would carry it to the group.
     tapBox: touch && !disabled
+    tabOrder: tabStop ? '0' : '-1'
   }
 
   button {
@@ -133,10 +218,16 @@ component SegmentedControlItem(
     background: bg
     shadow: chipShadow
     border: 'none'
-    // The half Vector's version deferred: the pressed state is announced, not
-    // only coloured.
-    aria-pressed: active
+    // The half Vector's version deferred: the choice is announced, not only
+    // coloured. A radio, checked or not (the boolean, never a string:
+    // ai-reference §31b).
+    role: "radio"
+    aria-checked: active
     aria-disabled: disabled
+    // Roving tabindex: Tab reaches the checked segment; the arrows the rest.
+    tabindex: tabOrder
+    // `focus:` fires on the false→true transition, so only an arrow moves it.
+    focus: focused
     position: touchPosition
     cursor: itemCursor
     opacity: itemOpacity
