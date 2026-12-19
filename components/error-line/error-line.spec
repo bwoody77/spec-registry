@@ -55,15 +55,15 @@
 // reaches the line only, and whatever else gates on the refusal reads the real
 // value.
 //
-// iOS does not get this: SwiftUI draws the host's last write only, and an
-// empty message takes the line out of the view, so a clear and a refill in one
-// action never reach it. A phone screen refills a tick later instead (measured
-// on a simulator: with the delay the same error twice in a row is announced
-// twice; without it, once). Those delays still take the line through its empty
-// moment, so the copy paints the words there too, hidden from VoiceOver
-// (accessibilityHidden); the region still speaks when it comes back. The Swift
-// emitter reads the host as its region, so a mount is still left out while its
-// message is empty.
+// On iOS SwiftUI draws the host's last write only, so a clear and a refill in
+// one action reach this line as no change. The Swift emitter counts each time
+// what `message` reads empties or fills, and the region says its words again
+// when both happened between two draws (spec#575). A phone screen that refills
+// a tick later instead still works: an empty message takes the line out of the
+// view, the copy paints the words through the empty moment, hidden from
+// VoiceOver (accessibilityHidden), and the region speaks when it comes back.
+// The Swift emitter reads the host as its region, so a mount is still left out
+// while its message is empty.
 //
 // Not Alert: Alert is a tinted box and deliberately has no role (its header
 // says why). A failure drawn as a tinted box passes background / border /
