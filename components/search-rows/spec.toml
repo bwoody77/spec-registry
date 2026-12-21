@@ -1,0 +1,13 @@
+[package]
+name = "search-rows"
+version = "0.1.0"
+category = "components"
+description = "What a search box over a fixed list needs, as fns: searchFold (compare text without case or accents) and searchRowVisible (may this reader see this row, by permission and module)"
+license = "MIT"
+
+[compatibility]
+spec = ">=0.1.0"
+
+[source]
+origin = "@spec/components"
+file = "search-rows.spec"
