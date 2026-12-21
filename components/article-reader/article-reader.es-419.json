@@ -1,0 +1,22 @@
+{
+  "Back": {
+    "value": "Atrás",
+    "draft": true
+  },
+  "Close": {
+    "value": "Cerrar",
+    "draft": true
+  },
+  "Couldn't load this article.": {
+    "value": "No se pudo cargar este artículo.",
+    "draft": true
+  },
+  "Open in New Tab": {
+    "value": "Abrir en una pestaña nueva",
+    "draft": true
+  },
+  "Try Again": {
+    "value": "Intentar de nuevo",
+    "draft": true
+  }
+}
