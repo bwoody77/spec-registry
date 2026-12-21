@@ -45,8 +45,9 @@ fn articlesFor(list: list, lang: string, base: string, perms: list, mods: map) -
 // in the article's title, tags, headings or summary, in any order; the text of
 // the article is not searched, because a long one holds every word. A word
 // scores by the best place it is found (title 0, tag 1, heading 2, summary 3)
-// and the lowest total comes first; equal ones keep the list's order. An empty
-// query is no rows: a list that shows everything then shows its own rows.
+// and the lowest total comes first, a title holding the words as typed ahead of
+// one that only has them all; equal ones keep the list's order. An empty query
+// is no rows: a list that shows everything then shows its own rows.
 fn rankArticles(rows: list, q: string) -> list {
   let out = []
   if !isList(rows) { return out }
@@ -60,7 +61,7 @@ fn rankArticles(rows: list, q: string) -> list {
       searchFold(isList(r.headings) ? join(r.headings, ' ') : ''),
       searchFold(r.summary)
     ]
-    let score = 0
+    let score = (searchFold(r.title) |> includes(join(words, ' '))) ? -1 : 0
     let missed = false
     for w in words {
       let at = -1
@@ -124,6 +125,8 @@ component ArticleReader(
     headPadLeft: phone ? '4px' : '20px'
     headPadRight: phone ? '16px' : '12px'
     bodyPad: phone ? '14px 16px 32px' : '14px 20px 24px'
+    // Tall enough that the dialog does not jump when the article arrives.
+    bodyMin: phone ? '0px' : '420px'
     showBody: !loading && !failed
     errorText: failed && !loading ? t("Couldn't load this article.") : ''
   }
@@ -190,6 +193,7 @@ component ArticleReader(
 
         block {
           padding: bodyPad
+          min-height: bodyMin
           layout: vertical
 
           block {

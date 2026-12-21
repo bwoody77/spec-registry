@@ -1,6 +1,6 @@
 [package]
 name = "article-reader"
-version = "0.1.0"
+version = "0.1.1"
 category = "components"
 description = "Help articles: ArticleReader, a dialog that shows one (the full screen on a phone, with loading and a Try Again), and the fns articlesFor, rankArticles and articleText behind an article list and search"
 license = "MIT"
