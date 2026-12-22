@@ -89,12 +89,21 @@ fn selectTypeAheadIndex(options: list, buffer: string, current: number) -> numbe
 // Each text is two arms of a `match` (see textArm), not one bound
 // `font-size:`, because a `font-size:` bound to '' clears the level's size.
 //
+// `truncate` (Vector I-10349): the closed field's value stays on one line
+// and a value longer than the field ends in "…", as Button's `truncate`
+// does. Off (the default), nothing below emits a style and a long value wraps
+// to as many lines as it needs, growing the field, as it always has. On a
+// form whose fields line up in rows (a long base name such as "KFDK · Cedar
+// Ridge Aviation, Frederick Municipal" made its row taller than the others),
+// turn it on; the open list still shows each option whole. Web only: the iOS
+// emitter emits nothing for a bound overflow, as Button's note says.
+//
 // `touch` (Vector #7405): below 768px the closed field is drawn at least 44px
 // tall, a finger-high target on a phone form (see `touchTall`). From 768px up,
 // and for every caller that leaves it off, the field draws exactly as before.
 // Button's `touch` adds an invisible tap box; a field grows instead, so the
 // box the finger aims at is the box it sees.
-component Select(options: array = [], value: string = "", highlight: string = "", placeholder: text = "Select...", searchable: boolean = false, disabled: boolean = false, readonly: boolean = false, label: text = "", clearable: boolean = false, clearLabel: text = "Clear selection", error: boolean = false, errorMessage: text = "", ariaLabel: text = "", autoFocus: boolean = false, size: string = "md", appearance: string = "field", testId: string = "", fontSize: string = "", valueColor: string = "", touch: boolean = false) {
+component Select(options: array = [], value: string = "", highlight: string = "", placeholder: text = "Select...", searchable: boolean = false, disabled: boolean = false, readonly: boolean = false, label: text = "", clearable: boolean = false, clearLabel: text = "Clear selection", error: boolean = false, errorMessage: text = "", ariaLabel: text = "", autoFocus: boolean = false, size: string = "md", appearance: string = "field", testId: string = "", fontSize: string = "", valueColor: string = "", touch: boolean = false, truncate: boolean = false) {
   // `touch`'s threshold: the same 768px Button's `touch` turns off at. One
   // MediaQueryList is shared by every component asking it (breakpoints.ts).
   @viewport { md: 768px }
@@ -122,6 +131,15 @@ component Select(options: array = [], value: string = "", highlight: string = ""
     testIdAttr: testId != "" ? testId : null
     // `fontSize`'s arm. It never changes at a call site, so one arm mounts.
     textArm: fontSize != "" ? "fixed" : "level"
+    // `truncate`. '' sets no style, so a caller that leaves it off renders
+    // exactly what it did before the prop. On: the value's box may shrink
+    // below its text (a flex item with overflow hidden will), and the text
+    // stays on one line and clips with an ellipsis. Only the trigger's inner
+    // box and the text clip: the root holds the open list, which a clip there
+    // would cut off.
+    valueClip: truncate ? "hidden" : ""
+    valueEllipsis: truncate ? "ellipsis" : ""
+    valueWrap: truncate ? "nowrap" : ""
 
     // ── The error, said as well as painted (Vector #989) ─────────────────────
     //
@@ -494,18 +512,25 @@ component Select(options: array = [], value: string = "", highlight: string = ""
         grow: true
         layout: horizontal, justify: triggerJustify, align: center, gap: triggerGap
         padding: triggerPad
+        overflow: valueClip
         match textArm {
           "fixed" -> {
             text(displayText) {
               style: type.body-md
               font-size: fontSize
               color: displayColor
+              overflow: valueClip
+              text-overflow: valueEllipsis
+              white-space: valueWrap
             }
           },
           _ -> {
             text(displayText) {
               style: type.body-md
               color: displayColor
+              overflow: valueClip
+              text-overflow: valueEllipsis
+              white-space: valueWrap
             }
           }
         }
