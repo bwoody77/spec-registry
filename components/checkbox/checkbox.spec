@@ -43,7 +43,12 @@ component Checkbox(
   // control's own box. Off by default: turn it on where there is room, about 12px above
   // and below (and at the sides of one with no label), since the box takes
   // taps off whatever sits closer.
-  touch: boolean = false
+  touch: boolean = false,
+  // `mixed` (0.9.0, Vector #7864): some but not all of what this box stands
+  // for is ticked, as on a list's "every row" tick. The box is filled like a
+  // ticked one with a dash in place of the check, `aria-checked` is "mixed",
+  // and a click emits change(true). It wins over `checked`.
+  mixed: boolean = false
 ) {
   // `touch`'s threshold on the web, the 768px Button's turns off at; Android's
   // tap box does not read it.
@@ -53,6 +58,9 @@ component Checkbox(
     isSm:      size == "sm"
     boxSize:   isSm ? 16px : 18px
     iconSize:  isSm ? "12px" : "14px"
+    dashWidth: isSm ? 8px : 10px
+    filled:    checked == true || mixed == true
+    ariaState: mixed == true ? "mixed" : checked
     labelType: isSm ? type.body-sm : type.body-md
     rowGap:    isSm ? 8px : 10px
 
@@ -77,7 +85,7 @@ component Checkbox(
     position: touchPosition
     role: "checkbox"
     aria-label: accessibleName
-    aria-checked: checked
+    aria-checked: ariaState
     aria-disabled: disabled
     data-testid: testIdAttr
     layout: horizontal, gap: rowGap, align: center
@@ -90,7 +98,7 @@ component Checkbox(
       _ -> "pointer"
     }
 
-    on click: emit("change", checked == false)
+    on click: emit("change", mixed == true || checked == false)
 
     // Single box — always present, style changes based on checked
     block {
@@ -112,14 +120,23 @@ component Checkbox(
       // path — with no @theme in the program the token resolves statically to
       // a bare "#d1d5db", which CSS reads as colour-only and renders NO border
       // at all. Being explicit does not depend on which path a consumer hits.
-      border: match checked { true -> "none", _ -> "1px solid " + token.checkbox-border }
-      background: match checked { true -> token.checkbox-checkedBg, _ -> "transparent" }
+      border: match filled { true -> "none", _ -> "1px solid " + token.checkbox-border }
+      background: match filled { true -> token.checkbox-checkedBg, _ -> "transparent" }
       layout: horizontal, align: center, justify: center
 
       // Check icon only visible when checked
       block {
-        visibility: checked == true
+        visibility: checked == true && mixed != true
         Icon(name: "check", size: iconSize, color: "#ffffff")
+      }
+      // The dash of `mixed`
+      block {
+        visibility: mixed == true
+        width: dashWidth
+        height: 2px
+        border-radius: 1px
+        background: "#ffffff"
+        data-checkbox-dash: "1"
       }
     }
 
