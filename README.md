@@ -10,13 +10,13 @@ We don't have 2 million packages. We have the right ones.
 
 ## Categories
 
-| Category | Description | Count |
+| Category | Description | Status |
 |----------|-------------|-------|
-| **components** | Core UI building blocks | 55 |
-| **themes** | Visual theme presets | 30 |
-| **icons** | Icon set wrappers | 2 |
-| **layouts** | Page-level layout patterns | _coming soon_ |
-| **fonts** | Bundled fonts with type scale tokens | 14 |
+| **components** | Core UI building blocks | available |
+| **themes** | Visual theme presets | available |
+| **icons** | Icon set wrappers | available |
+| **layouts** | Page-level layout patterns | available |
+| **fonts** | Bundled fonts with type scale tokens | available |
 | **animations** | Animation and transition presets | _coming soon_ |
 | **validators** | Input validation rules | _coming soon_ |
 | **connectors** | Data source bindings | _coming soon_ |
