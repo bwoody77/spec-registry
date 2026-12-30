@@ -773,7 +773,7 @@ fn gridRowBg(kind: string, hovered: boolean, chosen: boolean, isStriped: boolean
   if kind == "group" { return paints.group }
   if kind != "row" { return paints.total }
   if hovered { return paints.hover }
-  if chosen { return paints.raised }
+  if chosen { return paints.chosen }
   // The row's OWN background (`_bg`), a sibling of the `_accent` rail and the
   // `_opacity` dim. It exists for the master-detail case: a rail standing
   // beside a detail pane has to show which record is OPEN, and `chosen`
@@ -931,6 +931,9 @@ component DataGrid(
   // The heading row's backing, for a theme whose tables have a tinted heading.
   // Empty = the raised surface. The heading's words take the color around the grid.
   headerBackground: string = "",
+  // A selected row's backing. Empty = the raised surface, which on a theme with
+  // a white page and a white raised surface is no highlight at all.
+  selectedBackground: string = "",
   // Row detail. `expandable: false` keeps 0.4.0 rendering exactly — no detail
   // row, no toggle. When true, a full-width `detail` slot renders beneath any
   // row whose `rowKeyField` value is in the expanded set, and clicking a row
@@ -1520,7 +1523,7 @@ component DataGrid(
     // sites. Resolved here rather than inside the fn because `semantic.*` is a
     // token, and a token belongs where the other three backgrounds above are
     // already resolved.
-    rowPaints: { group: groupRowBg, total: groupBg, hover: hoverBackground, raised: semantic.surface-raised, stripe: stripeBg }
+    rowPaints: { group: groupRowBg, total: groupBg, hover: hoverBackground, chosen: selectedBackground != "" ? selectedBackground : semantic.surface-raised, stripe: stripeBg }
     // The grid's own control buttons (group + expand carets), sized once.
     ctrlPx: controlSize + 'px'
     ctrlFont: ((controlSize * 6) / 10) + 'px'
