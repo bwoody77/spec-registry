@@ -267,7 +267,7 @@ component Select(options: array = [], value: string = "", highlight: string = ""
     hasOptions: filteredOptions.length > 0
     // Option groups. An option may carry `group: string`; a non-interactive
     // header row renders above the FIRST option of each contiguous run of the
-    // same group (DataGridNative's `_gFirst` idiom — callers pass options already
+    // same group (each row's `_gFirst` flag marks it — callers pass options already
     // ordered by group). This list is 1:1 with filteredOptions — same length,
     // same order — so highlightIndex, scroll-to and selectHighlighted never
     // learn that headers exist. Group-less options mark no firsts and render
