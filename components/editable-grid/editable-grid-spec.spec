@@ -66,6 +66,80 @@ fn toggleSortState(sortState: list, colKey: string) -> list {
   return [{ key: colKey, direction: 'asc' }]
 }
 
+// ─── Number and currency cells ──────────────────────────────────────────────
+// A `type: "number"` or `type: "currency"` column holds numbers: what is typed,
+// pasted or filled into it is stored and emitted as a number, null when
+// emptied, and text that is not a number is refused, so the cell keeps the
+// value it had. `min`, `max` and `step` drive the field's arrows only; a typed
+// number outside them is kept.
+
+fn egIsNumeric(col: any) -> boolean {
+  return col.type == "number" || col.type == "currency"
+}
+
+fn egDecimals(col: any) -> number {
+  return col.decimals != null ? col.decimals : 2
+}
+
+fn egSymbol(col: any) -> string {
+  return col.currencySymbol != null ? col.currencySymbol : "$"
+}
+
+// A value as the text a comparison or a plain cell reads: missing is blank.
+fn egText(v: any) -> string {
+  if v == null { return "" }
+  return toString(v)
+}
+
+// What a cell takes from typed or pasted text: { ok, value }. `ok: false` is a
+// refusal. A currency column also reads its own symbol and thousands commas,
+// so an amount copied from a spreadsheet pastes.
+fn egParseCell(raw: any, col: any) -> map {
+  if !egIsNumeric(col) { return { ok: true, value: raw } }
+  let s = trim(egText(raw))
+  if col.type == "currency" {
+    s = trim(replace(regexReplace(s, ",", ""), egSymbol(col), ""))
+  }
+  if s == "" { return { ok: true, value: null } }
+  if !regexTest(s, "^[+-]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][+-]?[0-9]+)?$") { return { ok: false, value: null } }
+  let n = parseFloat(s)
+  if col.type == "currency" { n = parseFloat(toFixed(n, egDecimals(col))) }
+  return { ok: true, value: n }
+}
+
+// Do two values mean the same in this column? Numbers compare as numbers, so
+// opening a row's "5.10" and leaving it is no edit.
+fn egSameValue(a: any, b: any, col: any) -> boolean {
+  if egIsNumeric(col) {
+    let x = egParseCell(a, col)
+    let y = egParseCell(b, col)
+    if x.ok && y.ok { return x.value == y.value }
+  }
+  return egText(a) == egText(b)
+}
+
+// The text the open field starts from: an amount at its column's decimals.
+fn egEditText(v: any, col: any) -> string {
+  if col.type == "currency" {
+    let p = egParseCell(v, col)
+    if p.ok && p.value != null { return toFixed(p.value, egDecimals(col)) }
+  }
+  return egText(v)
+}
+
+// The text a closed cell shows: `$5.02` in a currency column. A value that is
+// not a number keeps its own text.
+fn egShown(v: any, col: any) -> string {
+  if col.type == "currency" {
+    let p = egParseCell(v, col)
+    if p.ok && p.value != null {
+      let amount = egSymbol(col) + toFixed(abs(p.value), egDecimals(col))
+      return p.value < 0 ? "-" + amount : amount
+    }
+  }
+  return egText(v)
+}
+
 // ─── Validation ─────────────────────────────────────────────────────────────
 
 fn validateCell(value: any, column: any) -> any {
@@ -94,7 +168,7 @@ fn getCellDisplayValue(rowIdx: number, colIdx: number, visibleColumns: list, row
   let col = visibleColumns[colIdx]
   let ck = _buildCellKey(row[rowIdField], col.key)
   let edited = editedValues |> find(e => e.key == ck)
-  if edited != null { return toString(edited.value) }
+  if edited != null { return egText(edited.value) }
   if row[col.key] != null { return toString(row[col.key]) }
   return ""
 }
@@ -122,7 +196,7 @@ fn applyUndoChanges(direction: string, changes: list, editedValues: list, dirtyC
     let row = rows |> find(r => toString(r[rowIdField]) == rowId)
     let originalStr = ""
     if row != null && row[colKey] != null { originalStr = toString(row[colKey]) }
-    if targetValue == originalStr {
+    if egText(targetValue) == originalStr {
       ev = ev |> filter(e => e.key != change.key)
       dc = dc |> filter(k => k != change.key)
     } else {
@@ -168,14 +242,16 @@ fn computePaste(text: string, activeRow: number, activeCol: number, visibleColum
         if targetCol < length(visibleColumns) {
           let col = visibleColumns[targetCol]
           let ck = _buildCellKey(rowId, col.key)
-          let newValue = cell
+          let parsed = egParseCell(cell, col)
+          let newValue = parsed.value
           let originalStr = ""
           if row[col.key] != null { originalStr = toString(row[col.key]) }
           let existing = ev |> find(e => e.key == ck)
           let oldValue = existing != null ? existing.value : originalStr
-          if oldValue != newValue {
+          // Text pasted over a number column is refused; the cell keeps its value.
+          if parsed.ok && !egSameValue(oldValue, newValue, col) {
             undoChanges = concat(undoChanges, [{ key: ck, oldValue: oldValue, newValue: newValue }])
-            if newValue == originalStr {
+            if egSameValue(newValue, originalStr, col) {
               ev = ev |> filter(e => e.key != ck)
               dc = dc |> filter(k => k != ck)
             } else {
@@ -211,12 +287,17 @@ fn computeFillDown(activeRow: number, activeCol: number, visibleColumns: list, r
   let sourceRowId = toString(sourceRow[rowIdField])
   let sourceCk = _buildCellKey(sourceRowId, col.key)
   let sourceEdited = editedValues |> find(e => e.key == sourceCk)
-  let sourceValue = ""
+  let sourceRaw = ""
   if sourceEdited != null {
-    sourceValue = sourceEdited.value
+    sourceRaw = sourceEdited.value
   } else if sourceRow[col.key] != null {
-    sourceValue = toString(sourceRow[col.key])
+    sourceRaw = toString(sourceRow[col.key])
   }
+  let source = egParseCell(sourceRaw, col)
+  if !source.ok {
+    return { editedValues: editedValues, dirtyCells: dirtyCells, undoChanges: [] }
+  }
+  let sourceValue = source.value
 
   let ev = editedValues
   let dc = dirtyCells
@@ -230,9 +311,9 @@ fn computeFillDown(activeRow: number, activeCol: number, visibleColumns: list, r
     if row[col.key] != null { originalStr = toString(row[col.key]) }
     let existing = ev |> find(e => e.key == ck)
     let oldValue = existing != null ? existing.value : originalStr
-    if oldValue != sourceValue {
+    if !egSameValue(oldValue, sourceValue, col) {
       undoChanges = concat(undoChanges, [{ key: ck, oldValue: oldValue, newValue: sourceValue }])
-      if sourceValue == originalStr {
+      if egSameValue(sourceValue, originalStr, col) {
         ev = ev |> filter(e => e.key != ck)
         dc = dc |> filter(k => k != ck)
       } else {
@@ -286,6 +367,9 @@ component EditableGrid(
     activeCol: 0
     editing: false
     editValue: ""
+    // The number field holds text it cannot read ("1e"): the browser then
+    // reports its value as "", which would otherwise commit as emptied.
+    editUnreadable: false
     dirtyCells: []
     editedValues: []
     focusTrigger: false
@@ -363,12 +447,31 @@ component EditableGrid(
       if activeRowData != null && activeColDef != null && activeColDef.editable != false {
         let ck = activeRowData[rowIdField] + "::" + activeColDef.key
         let prev = editedValues.find(e => e.key == ck)
-        editValue = prev != null ? prev.value : (activeRowData[activeColDef.key] != null ? activeRowData[activeColDef.key] + "" : "")
+        editValue = egEditText(prev != null ? prev.value : activeRowData[activeColDef.key], activeColDef)
+        editUnreadable = false
         editing = true
         focusTrigger = true
       }
     }
     setEditValue(v) { editValue = v }
+    // What a number field's arrows count by, and where they stop. Set on the
+    // element because textInput has no min, max or step of its own.
+    limitArrows(event) {
+      if activeColDef != null && activeColDef.type == "number" {
+        event.target.step = activeColDef.step != null ? activeColDef.step : "any"
+        event.target.min = activeColDef.min != null ? activeColDef.min : ""
+        event.target.max = activeColDef.max != null ? activeColDef.max : ""
+      }
+    }
+    // A character no number holds is stopped before the field sees it: Chrome
+    // would drop the letter but still delete the selected text it was typed
+    // over, and the cell would save as empty.
+    keepNumeric(event) {
+      if activeColDef != null && egIsNumeric(activeColDef) && event.data != null && regexTest(event.data, "[^0-9.,eE+\\s-]") {
+        event.preventDefault()
+      }
+    }
+    noteUnreadable(event) { editUnreadable = event.target.validity != null && event.target.validity.badInput == true }
     selectOption(val) {
       editValue = val
       commitEdit()
@@ -380,34 +483,39 @@ component EditableGrid(
         let originalStr = originalValue != null ? originalValue + "" : ""
         let prev = editedValues.find(e => e.key == ck)
         let currentValue = prev != null ? prev.value : originalStr
-        if currentValue != editValue {
+        let parsed = egParseCell(editValue, activeColDef)
+        let newValue = parsed.value
+        // Not a number in a number column: refused, and the cell closes on the
+        // value it had, with no edit emitted.
+        let refused = editUnreadable || !parsed.ok
+        if !refused && !egSameValue(currentValue, newValue, activeColDef) {
           // Push undo entry
-          undoStack = pushUndoEntry(undoStack, {changes: [{key: ck, oldValue: currentValue, newValue: editValue}]}, undoDepth)
+          undoStack = pushUndoEntry(undoStack, {changes: [{key: ck, oldValue: currentValue, newValue: newValue}]}, undoDepth)
           redoStack = []
 
-          if originalStr == editValue {
+          if egSameValue(originalStr, newValue, activeColDef) {
             dirtyCells = dirtyCells.filter(k => k != ck)
             editedValues = editedValues.filter(e => e.key != ck)
           } else {
             if dirtyCells.includes(ck) == false {
               dirtyCells = dirtyCells.concat([ck])
             }
-            editedValues = editedValues.filter(e => e.key != ck).concat([{key: ck, value: editValue}])
+            editedValues = editedValues.filter(e => e.key != ck).concat([{key: ck, value: newValue}])
           }
 
           // Validate
-          let err = validateCell(editValue, activeColDef)
+          let err = validateCell(newValue, activeColDef)
           if err != null {
             validationErrors = validationErrors.filter(e => e.key != ck).concat([{key: ck, message: err}])
           } else {
             validationErrors = validationErrors.filter(e => e.key != ck)
           }
 
-          emit("cellEdit", activeRowData[rowIdField], activeColDef.key, editValue, originalValue)
+          emit("cellEdit", activeRowData[rowIdField], activeColDef.key, newValue, originalValue)
 
           // Save mode emits
           if saveMode == "auto" {
-            emit("cellSave", activeRowData[rowIdField], activeColDef.key, editValue)
+            emit("cellSave", activeRowData[rowIdField], activeColDef.key, newValue)
           }
         }
         editing = false
@@ -434,6 +542,18 @@ component EditableGrid(
     escapeCell(event) {
       event.preventDefault()
       cancelEdit()
+      focusGrid(event)
+    }
+    enterCell(event) {
+      commitEdit()
+      focusGrid(event)
+    }
+    // The field hides only once focus leaves it (the runtime never hides a
+    // field being typed in), so a key that ends an edit hands focus to the
+    // grid, which the arrow keys and the next Enter need anyway.
+    focusGrid(event) {
+      let grid = event.target.closest("[role=grid]")
+      if grid != null { grid.focus({ preventScroll: true }) }
     }
     commitAndMoveDown() {
       commitEdit()
@@ -609,6 +729,9 @@ component EditableGrid(
             _ -> {}
           }
         }
+        // The key that ended an edit has now bubbled here from its cell; the
+        // next one is the grid's own.
+        justCommitted = false
       }
 
       block {
@@ -679,7 +802,7 @@ component EditableGrid(
                 on key-down(event): {
                   if editing == true && rowIdx == activeRow && colIdx == activeCol {
                     match event.key {
-                      "Enter" -> commitEdit(),
+                      "Enter" -> enterCell(event),
                       "Escape" -> escapeCell(event),
                       _ -> {}
                     }
@@ -690,10 +813,12 @@ component EditableGrid(
                   grow: true
                   padding: spacing.2
                   position: "relative"
-                  border: validationErrors.find(e => e.key == row[rowIdField] + "::" + col.key) != null ? "2px solid #ef4444" : ((rowIdx == activeRow && colIdx == activeCol && editing == false) ? "2px solid #3b82f6" : "2px solid transparent")
+                  border: validationErrors.find(e => e.key == row[rowIdField] + "::" + col.key) != null ? "2px solid #ef4444" : ((rowIdx == activeRow && colIdx == activeCol) ? "2px solid #3b82f6" : "2px solid transparent")
                   background: dirtyCells.includes(row[rowIdField] + "::" + col.key) ? "rgba(245,158,11,0.08)" : "transparent"
 
-                  // Editing mode — raw textInput for non-select columns
+                  // Editing mode — raw textInput for non-select columns. A number
+                  // column gets the browser's number field and its arrows; a price
+                  // does not, since a stray arrow key would change it.
                   block {
                     visibility: rowIdx == activeRow && colIdx == activeCol && editing == true && col.type != "select"
                     position: "absolute"
@@ -703,12 +828,26 @@ component EditableGrid(
                     bottom: 0px
                     z-index: 1
                     background: semantic.surface
+                    layout: horizontal, align: center, gap: spacing.1
+                    padding-x: spacing.2
+                    match col.type {
+                      "currency" -> text(egSymbol(col)) {
+                        style: type.body-sm
+                        color: semantic.text-secondary
+                      },
+                      _ -> {}
+                    }
                     // Named by position (rule 59, spec#395): a field in a
                     // grid cell has no label beside it, and the placeholder
                     // is a hint, not a name. "Row 2, column 3", 1-based.
                     textInput(editValue) {
                       aria-label: egCellName(rowIdx + 1, colIdx + 1)
                       placeholder: col._heading
+                      type: col.type == "number" ? "number" : "text"
+                      inputMode: egIsNumeric(col) ? "decimal" : "text"
+                      on focus(e): limitArrows(e)
+                      on beforeinput(e): keepNumeric(e)
+                      on input(e): noteUnreadable(e)
                       border: "none"
                       background: "transparent"
                       width: 100%
@@ -729,7 +868,7 @@ component EditableGrid(
                   // Display mode
                   block {
                     visibility: rowIdx != activeRow || colIdx != activeCol || editing == false
-                    text(editedValues.find(e => e.key == row[rowIdField] + "::" + col.key) != null ? editedValues.find(e => e.key == row[rowIdField] + "::" + col.key).value : (row[col.key] != null ? row[col.key] + "" : "")) {
+                    text(egShown(editedValues.find(e => e.key == row[rowIdField] + "::" + col.key) != null ? editedValues.find(e => e.key == row[rowIdField] + "::" + col.key).value : row[col.key], col)) {
                       style: type.body-sm
                       color: semantic.text-primary
                     }
