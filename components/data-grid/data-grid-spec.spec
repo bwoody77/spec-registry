@@ -156,6 +156,19 @@ fn gridSegWeighCols(sized: list, seg: map, rules: boolean, firstKey: string, wei
   return sized |> map(sc => gridWithMin(sc, gridWeightedMin(sc._col, seg.cols, extra)))
 }
 
+// The first of two theme values that is set. A `grid-*` size token is '' until an
+// app's theme sets it, and the grid then keeps its own size (I-10831).
+fn gridFirstSet(a: string, b: string) -> string {
+  return a != '' ? a : b
+}
+
+// A body cell's floor for the theme's row height: the row less its 1px top
+// rule. 'auto' while the theme sets none, or sets a length that is not in px.
+fn gridCellFloor(rowMin: string) -> string {
+  let px = gridLenPx(rowMin)
+  return px > 1 ? ((px - 1) + '') + 'px' : 'auto'
+}
+
 // ── CSS LENGTHS ─────────────────────────────────────────────────────────────
 // `width` / `minWidth` take a number of px (`60`) or a CSS length (`"60px"`,
 // `"8rem"`), EditableGrid's rule (egCssLength): a number or a string of digits
@@ -1507,13 +1520,20 @@ component DataGrid(
     groupRowBg: groupBackground != "" ? groupBackground : token.grid-groupBg
     headerBg: headerBackground != "" ? headerBackground : semantic.surface-raised
     stripeBg: stripeBackground != "" ? stripeBackground : semantic.surface
-    pad: cellPadding != "" ? cellPadding : spacing.2
+    // The caller's padding, else the theme's (`token.grid-cellPadding`), else spacing.2.
+    pad: cellPadding != "" ? cellPadding : (token.grid-cellPadding != "" ? token.grid-cellPadding : spacing.2)
+    // `token.grid-rowMinHeight` as each body cell's floor. On the cell's outer
+    // box, which has no vertical padding or border, so the row is the same
+    // height whichever box-sizing the app sets. A windowed row keeps `rowHeight`.
+    cellFloor: windowed ? 'auto' : gridCellFloor(token.grid-rowMinHeight)
     // `pad`'s horizontal component, for the placeholder rows — see gridPadX.
     padX: gridPadX(pad)
     // A group row's cells: no vertical padding, so the row is the 28px band
     // (`min-height` on the row) with its content centered in it.
     groupPad: '0px ' + padX
-    headerPad: headerPadding != "" ? headerPadding : pad
+    // A caller's cellPadding still reaches the header; the theme's
+    // `token.grid-headPadding` applies only where the caller gave neither.
+    headerPad: gridFirstSet(headerPadding, gridFirstSet(cellPadding, gridFirstSet(token.grid-headPadding, pad)))
     // The group bracket, as a ready border string: a `borders.*` token cannot
     // be picked by a ternary in a style position on every target, but a plain
     // string can.
@@ -2291,6 +2311,7 @@ component DataGrid(
                     block {
                       text(seg._seg.label) {
                         style: type.label-sm-strong
+                        font-size: token.grid-headFontSize
                         color: semantic.text-secondary
                         text-transform: 'uppercase'
                         letter-spacing: '0.09em'
@@ -2359,9 +2380,12 @@ component DataGrid(
                                   on click: toggleSortCol(col._col.key)
                                   text(col._col.header != null ? col._col.header : (col._col.label != null ? col._col.label : col._col.key)) {
                                     style: type.label-sm-strong
+                                    font-size: token.grid-headFontSize
+                                    color: token.grid-headColor
                                   }
                                   text(sortState.find(s => s.key == col._col.key) != null ? (sortState.find(s => s.key == col._col.key).direction == "asc" ? "↑" : "↓") : "") {
                                     style: type.caption
+                                    font-size: token.grid-headFontSize
                                     color: semantic.interactive
                                   }
                                 }
@@ -2375,6 +2399,8 @@ component DataGrid(
                                 layout: horizontal, gap: spacing.1, align: center
                                 text(col._col.header != null ? col._col.header : (col._col.label != null ? col._col.label : col._col.key)) {
                                   style: type.label-sm-strong
+                                  font-size: token.grid-headFontSize
+                                  color: token.grid-headColor
                                 }
                               }
                             }
@@ -2438,6 +2464,7 @@ component DataGrid(
                     block {
                       text(seg._seg.label) {
                         style: type.label-sm-strong
+                        font-size: token.grid-headFontSize
                         color: semantic.text-secondary
                         text-transform: 'uppercase'
                         letter-spacing: '0.09em'
@@ -2506,9 +2533,12 @@ component DataGrid(
                                   on click: toggleSortCol(col._col.key)
                                   text(col._col.header != null ? col._col.header : (col._col.label != null ? col._col.label : col._col.key)) {
                                     style: type.label-sm-strong
+                                    font-size: token.grid-headFontSize
+                                    color: token.grid-headColor
                                   }
                                   text(sortState.find(s => s.key == col._col.key) != null ? (sortState.find(s => s.key == col._col.key).direction == "asc" ? "↑" : "↓") : "") {
                                     style: type.caption
+                                    font-size: token.grid-headFontSize
                                     color: semantic.interactive
                                   }
                                 }
@@ -2522,6 +2552,8 @@ component DataGrid(
                                 layout: horizontal, gap: spacing.1, align: center
                                 text(col._col.header != null ? col._col.header : (col._col.label != null ? col._col.label : col._col.key)) {
                                   style: type.label-sm-strong
+                                  font-size: token.grid-headFontSize
+                                  color: token.grid-headColor
                                 }
                               }
                             }
@@ -2794,6 +2826,7 @@ component DataGrid(
                 border-left: columnRules && col._col.key != firstColKey ? bracketRule
                   : (groupRules && col._gFirst && !col._gSolo ? bracketRule : "none")
                 border-right: !columnRules && groupRules && col._gLast && !col._gSolo ? bracketRule : "none"
+                min-height: gridRowKind(row) == "group" ? 'auto' : cellFloor
                 data-grid-col: col._col.key
                 // The uniform focus contract — see the scrolling half. It goes
                 // on the CELL even though the paint goes on the box inside it,
@@ -2911,6 +2944,7 @@ component DataGrid(
                       white-space: 'nowrap'
                       text(row._groupLabel != null ? row._groupLabel : "") {
                         style: type.body-sm-strong
+                        font-size: token.grid-cellFontSize
                         color: semantic.text-primary
                       }
                       // Guarded: a row with no count must render nothing, not the
@@ -2918,6 +2952,7 @@ component DataGrid(
                       // textContent for anything that reads it.
                       text(row._groupCount != null ? ("\u00b7 " + (row._groupCount + "")) : "") {
                         style: type.label-sm
+                        font-size: token.grid-cellFontSize
                         color: semantic.text-tertiary
                       }
                     }
@@ -2997,6 +3032,7 @@ component DataGrid(
                           block {
                             text(row[col._col.key] != null ? row[col._col.key] + "" : "") {
                               style: type.body-sm
+                              font-size: token.grid-cellFontSize
                               color: semantic.text-primary
                             }
                           }
@@ -3038,6 +3074,7 @@ component DataGrid(
                 border-left: columnRules && col._col.key != firstColKey ? bracketRule
                   : (groupRules && col._gFirst && !col._gSolo ? bracketRule : "none")
                 border-right: !columnRules && groupRules && col._gLast && !col._gSolo ? bracketRule : "none"
+                min-height: gridRowKind(row) == "group" ? 'auto' : cellFloor
                 data-grid-col: col._col.key
                 layout: horizontal
                 block {
@@ -3101,6 +3138,7 @@ component DataGrid(
                       white-space: 'nowrap'
                       text(row._groupLabel != null ? row._groupLabel : "") {
                         style: type.body-sm-strong
+                        font-size: token.grid-cellFontSize
                         color: semantic.text-primary
                       }
                       // Guarded: a row with no count must render nothing, not the
@@ -3108,6 +3146,7 @@ component DataGrid(
                       // unguarded concat would still sit in the DOM's textContent.
                       text(row._groupCount != null ? ("\u00b7 " + (row._groupCount + "")) : "") {
                         style: type.label-sm
+                        font-size: token.grid-cellFontSize
                         color: semantic.text-tertiary
                       }
                     }
@@ -3190,6 +3229,7 @@ component DataGrid(
                           block {
                             text(row[col._col.key] != null ? row[col._col.key] + "" : "") {
                               style: type.body-sm
+                              font-size: token.grid-cellFontSize
                               color: semantic.text-primary
                             }
                           }
@@ -3337,6 +3377,7 @@ component DataGrid(
             // declared outside the row loop is the fix if announcement is wanted.
             text('Could not load these rows') {
               style: type.body-sm
+              font-size: token.grid-cellFontSize
               color: semantic.destructive
             }
             button {
