@@ -56,16 +56,26 @@ fn listKitFirstKey(items) {
 // is the phone: the box takes what the buttons leave, and the spacer between
 // `start` and `end` goes. `touch` is TextInput's: below 768px the search box
 // is drawn 44px tall, a finger-high target on a phone (menu#8); off, and from
-// 768px up, nothing changes.
-component ListToolbar(query: string = '', searchLabel: text = 'Search', searchName: text = '', searchable: boolean = true, compact: boolean = false, touch: boolean = false) {
+// 768px up, nothing changes. `wrap` lets the controls run onto a second line
+// when the bar is too narrow for them, for a bar of wide pickers.
+//
+// The bar is slim (spec#594, from Vector's I-10905). From 768px up it is 43px
+// tall while its controls fit on one line, its bottom rule included (in an app
+// whose boxes are `border-box`, as `spec dev`'s are; Spec cannot set
+// box-sizing). On a phone it has no floor: 6px above the controls keeps a
+// 32px button's 44px tap area clear of the card's clipped top edge.
+component ListToolbar(query: string = '', searchLabel: text = 'Search', searchName: text = '', searchable: boolean = true, compact: boolean = false, touch: boolean = false, wrap: boolean = false) {
   @computed {
     name: searchName != '' ? searchName : searchLabel
     boxWidth: compact ? '100%' : '220px'
     boxMin: compact ? '0px' : '140px'
   }
   block {
-    layout: horizontal, gap: 8px, align: center
-    padding: 8px 10px
+    layout: horizontal, gap: 8px, align: center, wrap: wrap
+    padding-x: 10px
+    padding-top: responsive(6px, md: 2px)
+    padding-bottom: responsive(4px, md: 2px)
+    min-height: responsive(0px, md: 43px)
     border-bottom: borders.default
     data-list-toolbar: '1'
     block {
@@ -95,9 +105,11 @@ component ListToolbar(query: string = '', searchLabel: text = 'Search', searchNa
 // icon-only (the ⋯), while the drawn box stays 32px (Vector #7149: mechanics
 // with dirty hands in the hangar). A transparent, aria-hidden box centered on
 // the button and at least 44 x 44 takes the taps around it; a tap on it is a
-// tap on the button. The toolbar's 8px padding and gap leave room for it:
-// 6px above and below, 5px beside the ⋯. At 768px and up it is exactly the
-// drawn box, so the clickable area is what you see.
+// tap on the button. It reaches 6px past the button above and below: the
+// toolbar's 6px top padding holds it above, and below, past the 4px padding,
+// its last 2px lie over the bar's rule and the first row. The 8px gap holds
+// the 5px beside the ⋯. At 768px and up it is exactly the drawn box, so the
+// clickable area is what you see.
 component ListToolButton(label: text, icon: string = '', chevron: boolean = false, set: boolean = false, count: string = '', badge: string = '', ariaLabel: text = '', iconOnly: boolean = false, haspopup: string = 'dialog', expanded: boolean = false) {
   @computed {
     bg: set ? semantic.interactive-bg : semantic.surface
