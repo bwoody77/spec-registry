@@ -242,6 +242,12 @@ fn _tabCells(items: array) -> array {
 component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", overflow: string = "wrap",
                countTone: string = "state", size: string = "md", labelScale: string = "",
                ariaLabel: text = "", moreLabel: text = "More") {
+  // `web` is true in a browser; see phoneRule below.
+  @viewport {
+    md: 768px
+    web: 1px
+  }
+
   @state {
     // Which tab currently holds DOM focus. Empty until the user actually moves
     // focus into the strip — otherwise `focus:` would steal focus on mount.
@@ -313,8 +319,18 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
     noWrapLabels: overflow == 'scroll'
     // Strip chrome differs by variant.
     stripBg:        variant == 'pill' ? semantic.surface : (variant == 'segmented' ? token.tab-segmentTrack : 'transparent')
-    stripBorder:    variant == 'pill' ? borders.default : (variant == 'segmented' ? 'none' : '1px solid transparent')
-    stripBorderBot: variant == 'pill' ? borders.default : (variant == 'segmented' ? 'none' : ('1px solid ' + semantic.border))
+    // Below 768px an underline strip is its 44px tab and nothing more (Vector
+    // I-10969): its two 1px borders made it 46px, past the 44px a phone page
+    // head gets. The bottom rule is an inset shadow there, which takes no room;
+    // the active tab's 2px indicator is drawn over it.
+    // KNOWN GAP: iOS draws no `inset` layer and Android draws one as an
+    // elevation, so a native strip keeps its borders (46px). `web` tells them
+    // apart: a native threshold reads false, except on an iOS host that opts
+    // into .specTracksViewport(), whose phone strip would draw no rule.
+    phoneRule:      variant == 'underline' && web && !md
+    stripBorder:    variant == 'pill' ? borders.default : (variant == 'segmented' || phoneRule ? 'none' : '1px solid transparent')
+    stripBorderBot: variant == 'pill' ? borders.default : (variant == 'segmented' || phoneRule ? 'none' : ('1px solid ' + semantic.border))
+    stripShadow:    phoneRule ? ('inset 0 -1px 0 ' + semantic.border) : ''
     stripRadius:    variant == 'pill' ? 12px : (variant == 'segmented' ? 9px : 0px)
     stripPad:       variant == 'pill' ? 6px : (variant == 'segmented' ? 2px : 0px)
 
@@ -489,6 +505,7 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
         background: stripBg
         border: stripBorder
         border-bottom: stripBorderBot
+        shadow: stripShadow
         border-radius: stripRadius
         padding: stripPad
         on resize(r): setStripW(r.width)
@@ -632,6 +649,7 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
         background: stripBg
         border: stripBorder
         border-bottom: stripBorderBot
+        shadow: stripShadow
         border-radius: stripRadius
         padding: stripPad
 
@@ -785,6 +803,11 @@ component Tabs(tabs: array, activeTab: string = "", variant: string = "pill", ov
 // columns for them to line up with. They can be added if a caller needs them.
 component PackedTabs(tabs: array, activeTab: string = "", variant: string = "pill",
                      countTone: string = "state", size: string = "md", labelScale: string = "") {
+  @viewport {
+    md: 768px
+    web: 1px
+  }
+
   @state {
     // Which tab currently holds DOM focus — empty until the user arrows into
     // the strip, so `focus:` never steals focus on mount. Same contract as Tabs.
@@ -795,8 +818,11 @@ component PackedTabs(tabs: array, activeTab: string = "", variant: string = "pil
     // Strip chrome, identical to Tabs so the two are interchangeable at a
     // glance: only what is INSIDE the strip differs.
     stripBg:        variant == 'pill' ? semantic.surface : 'transparent'
-    stripBorder:    variant == 'pill' ? borders.default : '1px solid transparent'
-    stripBorderBot: variant == 'pill' ? borders.default : ('1px solid ' + semantic.border)
+    // phoneRule: Tabs' own, for the same 44px (and the same native gap).
+    phoneRule:      variant == 'underline' && web && !md
+    stripBorder:    variant == 'pill' ? borders.default : (phoneRule ? 'none' : '1px solid transparent')
+    stripBorderBot: variant == 'pill' ? borders.default : (phoneRule ? 'none' : ('1px solid ' + semantic.border))
+    stripShadow:    phoneRule ? ('inset 0 -1px 0 ' + semantic.border) : ''
     stripRadius:    variant == 'pill' ? 12px : 0px
     stripPad:       variant == 'pill' ? 6px : 0px
 
@@ -850,6 +876,7 @@ component PackedTabs(tabs: array, activeTab: string = "", variant: string = "pil
     background: stripBg
     border: stripBorder
     border-bottom: stripBorderBot
+    shadow: stripShadow
     border-radius: stripRadius
     padding: stripPad
 
