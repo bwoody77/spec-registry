@@ -130,6 +130,11 @@ component Toggle(label: text = "", checked: boolean = false, disabled: boolean =
       // Track
       block {
         width: 44px
+        // A flex item shrinks by default, so a label long enough to wrap squeezed
+        // the track to a dot or a clipped knob (Vector I-11019). Spec has no
+        // flex-shrink; a min-width equal to the width is the same guarantee, and
+        // only the label gives way. Checkbox carries the same fix.
+        min-width: 44px
         height: 24px
         border-radius: token.toggle-radius
         background: trackFill
