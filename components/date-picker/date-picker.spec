@@ -1,4 +1,4 @@
-@extern { calendarGrid, todayStr, parseDateInput, daysInMonth, todayParts, formatDateOutput, formatSegments, formatSeparator, toISODate, isoToOutput, segmentsTakeTyping } from "@spec/components/date-utils.js"
+@extern { calendarGrid, todayStr, parseDateInput, daysInMonth, todayParts, formatDateOutput, formatSegments, formatSeparator, toISODate, isoToOutput, segmentsTakeTyping, isDateInRange } from "@spec/components/date-utils.js"
 
 component DatePicker(value: string = "", label: text = "", placeholder: text = "",
                      disabled: boolean = false, format: string = "MM/DD/YYYY",
@@ -59,7 +59,16 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
                      // caller that leaves it off, nothing changes. The field
                      // grows, unlike Button's invisible tap box. Its calendar
                      // button is 44px wide there too (0.17.0, Vector #7463).
-                     touch: boolean = false) {
+                     touch: boolean = false,
+                     // The first and last day the calendar lets a user pick,
+                     // ISO YYYY-MM-DD whatever `format` is; '' (the default)
+                     // is no limit (0.18.0, Vector #8222). Days outside are
+                     // dimmed, and a click, Enter, Space or Today on one does
+                     // nothing. A typed date is NOT held to them: the host
+                     // says why a day is refused. Not `min` / `max`, which
+                     // are Spec function names.
+                     minDate: string = "",
+                     maxDate: string = "") {
   // `touch`'s threshold: the same 768px Button's `touch` turns off at. One
   // MediaQueryList is shared by every component asking it (breakpoints.ts).
   @viewport { md: 768px }
@@ -213,7 +222,9 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
     maskD: calendarMaskLetter('D')
     daysInCurrentMonth: daysInMonth(viewYear, viewMonth)
     monthNames: calendarMonths('long')
-    calendarCells: calendarGrid(viewYear, viewMonth)
+    // `off`: outside minDate / maxDate, so dimmed and not pickable.
+    calendarCells: calendarGrid(viewYear, viewMonth) |> map(c => ({ ...c, off: isDateInRange(c.dateStr, minDate, maxDate) == false }))
+    todayOff: isDateInRange(todayStr(), minDate, maxDate) == false
     segments: formatSegments(format)
     sep: formatSeparator(format)
     parts: value != "" ? parseDateInput(value, format) : null
@@ -323,10 +334,16 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
               focusedDay = parsed.day
             }
           } else {
-            let today = todayParts()
-            viewYear = today.year
-            viewMonth = today.month
-            focusedDay = today.day
+            // Today, or the nearest day that can be picked when today cannot:
+            // on a month's last day, a field that starts tomorrow opens on
+            // the next month.
+            let now = todayStr()
+            let near = minDate != "" && now < minDate ? minDate : (maxDate != "" && now > maxDate ? maxDate : now)
+            let first = parseDateInput(near, "YYYY-MM-DD")
+            let start = first != null ? first : todayParts()
+            viewYear = start.year
+            viewMonth = start.month
+            focusedDay = start.day
           }
         }
       }
@@ -368,6 +385,7 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
     prevDecade() { yearGridStart = yearGridStart - 12 }
     nextDecade() { yearGridStart = yearGridStart + 12 }
     selectDay(day) {
+      if isDateInRange(formatDateOutput(viewYear, viewMonth, day, "YYYY-MM-DD"), minDate, maxDate) == false { return }
       let out = formatDateOutput(viewYear, viewMonth, day, format)
       if out == value {
         // Same date re-selected: no value change, so @watch won't fire.
@@ -382,6 +400,7 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
     // own date — NOT from viewYear/viewMonth, which would wrongly snap e.g. a
     // clicked "July 1" (visible while viewing June) back to June 1.
     selectCell(iso) {
+      if isDateInRange(iso, minDate, maxDate) == false { return }
       let out = isoToOutput(iso, format)
       if out == value {
         // Same date re-selected: no value change, so @watch won't fire.
@@ -392,6 +411,8 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
       emit("change", out)
     }
     selectToday() {
+      // Before the view moves: a Today that cannot be picked does nothing.
+      if todayOff { return }
       let today = todayParts()
       viewYear = today.year
       viewMonth = today.month
@@ -1407,11 +1428,13 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
               border: "none"
               background: "transparent"
               aria-label: cell.dateStr
+              // aria-disabled, not `disabled`: the arrow keys still cross it.
+              aria-disabled: cell.off ? 'true' : null
               padding: spacing.1
               min-height: 32px
               layout: horizontal, justify: center, align: center
               border-radius: radius.sm
-              cursor: "pointer"
+              cursor: cell.off ? "default" : "pointer"
               border: cell.day == focusedDay && cell.isCurrentMonth ? "2px solid " + semantic.interactive : "2px solid transparent"
               background: match cell.dateStr == valueISO {
                 true -> semantic.interactive,
@@ -1419,15 +1442,21 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
               }
               tabindex: "-1"
               focus: cell.day == focusedDay && cell.isCurrentMonth && open && popupView == 0
-              on hover { background: cell.dateStr == valueISO ? semantic.interactive-hover : semantic.surface-raised }
+              on hover {
+                background: cell.off
+                  ? (cell.dateStr == valueISO ? semantic.interactive : (cell.day == focusedDay && cell.isCurrentMonth ? semantic.surface-raised : "transparent"))
+                  : (cell.dateStr == valueISO ? semantic.interactive-hover : semantic.surface-raised)
+              }
               on click: selectCell(cell.dateStr)
 
               text(cell.day + "") {
                 style: type.body-sm
                 color: match cell.dateStr == valueISO {
                   true -> semantic.surface,
-                  _ -> cell.isCurrentMonth ? semantic.text-primary : semantic.text-tertiary
+                  _ -> cell.isCurrentMonth && cell.off == false ? semantic.text-primary : semantic.text-tertiary
                 }
+                // On the number, so the keyboard's ring stays at full strength.
+                opacity: cell.off ? 0.5 : 1
               }
             }
           }
@@ -1441,10 +1470,11 @@ component DatePicker(value: string = "", label: text = "", placeholder: text = "
           button {
             border: "none"
             background: "transparent"
-            cursor: "pointer"
+            cursor: todayOff ? "default" : "pointer"
             padding: spacing.1
+            aria-disabled: todayOff ? 'true' : null
             on click: selectToday()
-            text('Today') { style: type.label-sm, color: semantic.interactive }
+            text('Today') { style: type.label-sm, color: todayOff ? semantic.text-tertiary : semantic.interactive, opacity: todayOff ? 0.5 : 1 }
           }
         }
         }
